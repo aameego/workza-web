@@ -17,6 +17,8 @@ const SETTINGS_TABS = [
 
 export type SettingsTab = (typeof SETTINGS_TABS)[number];
 
+const TAB_ITEMS = SETTINGS_TABS.map((tab) => ({ value: tab, label: tab }));
+
 export interface OrganizationTabsProps {
   activeTab: SettingsTab;
   onTabChange: (tab: SettingsTab) => void;
