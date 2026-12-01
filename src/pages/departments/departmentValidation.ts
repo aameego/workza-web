@@ -90,6 +90,18 @@ export const validateDepartmentForm = (
     errors.shift = "Assigned Operational Shift is required.";
   }
 
+  if (values.includeServiceCharge) {
+    const raw = values.monthlyServiceCharge.trim();
+    const amount = Number(raw);
+    if (!raw) {
+      errors.monthlyServiceCharge =
+        "Monthly service charge is required when enabled.";
+    } else if (!Number.isFinite(amount) || amount < 0) {
+      errors.monthlyServiceCharge =
+        "Monthly service charge must be 0 or more.";
+    }
+  }
+
   const { errors: geoErrors, message } = validateGeofence(values);
   Object.assign(errors, geoErrors);
   if (message) errors.form = message;

@@ -75,6 +75,18 @@ export default function DepartmentViewModal({
               value={dash(department.sitePayoutRule)}
             />
             <DetailRow label="State Name" value={dash(department.stateName)} />
+            <DetailRow
+              label="Include Service Charge"
+              value={department.includeServiceCharge === true ? "Yes" : "No"}
+            />
+            <DetailRow
+              label="Monthly Service Charge"
+              value={
+                department.includeServiceCharge === true
+                  ? `₹${dash(department.monthlyServiceCharge)}`
+                  : "—"
+              }
+            />
             <div className="sm:col-span-2">
               <DetailRow
                 label="Description"

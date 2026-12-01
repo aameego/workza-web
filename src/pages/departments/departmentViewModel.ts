@@ -38,6 +38,8 @@ export type DepartmentFormValues = {
   longitude: string;
   geofenceRadiusMeters: string;
   allowOutsideGeofence: boolean;
+  includeServiceCharge: boolean;
+  monthlyServiceCharge: string;
 };
 
 export const emptyDepartmentForm = (): DepartmentFormValues => ({
@@ -53,6 +55,8 @@ export const emptyDepartmentForm = (): DepartmentFormValues => ({
   longitude: "",
   geofenceRadiusMeters: "",
   allowOutsideGeofence: true,
+  includeServiceCharge: false,
+  monthlyServiceCharge: "",
 });
 
 const refId = (value?: string | DepartmentRef | null): string => {
@@ -89,6 +93,11 @@ export const departmentToForm = (dep: Department): DepartmentFormValues => ({
       ? ""
       : String(dep.geofenceRadiusMeters),
   allowOutsideGeofence: dep.allowOutsideGeofence !== false,
+  includeServiceCharge: dep.includeServiceCharge === true,
+  monthlyServiceCharge:
+    dep.monthlyServiceCharge == null
+      ? ""
+      : String(dep.monthlyServiceCharge),
 });
 
 export const shiftLabel = (
@@ -189,6 +198,8 @@ export const buildDepartmentCsv = (rows: Department[]): string => {
     "Latitude",
     "Longitude",
     "Geofence Radius (m)",
+    "Include Service Charge",
+    "Monthly Service Charge",
   ];
   const escape = (value: string) => {
     if (/[",\n]/.test(value)) return `"${value.replace(/"/g, '""')}"`;
@@ -210,6 +221,10 @@ export const buildDepartmentCsv = (rows: Department[]): string => {
       dep.geofenceRadiusMeters == null
         ? ""
         : String(dep.geofenceRadiusMeters),
+      dep.includeServiceCharge === true ? "Yes" : "No",
+      dep.includeServiceCharge === true && dep.monthlyServiceCharge != null
+        ? String(dep.monthlyServiceCharge)
+        : "",
     ]
       .map((v) => escape(String(v)))
       .join(",");

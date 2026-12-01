@@ -1177,6 +1177,30 @@ const EmployeeSalaryStructureEditor = forwardRef<
                   {items.length ? (
                     items.map((c) => {
                       const val = c[amountKey] ?? c.monthlyAmount ?? 0;
+                      // Overtime is paid separately from attendance
+                      // (hours × rate) and is never part of the CTC split —
+                      // show only the name, no amount.
+                      const isOT = String(c.code || "").toUpperCase() === "OT";
+                      if (isOT) {
+                        return (
+                          <div
+                            key={c.code}
+                            className="flex items-center justify-between gap-3 px-wz-4 py-wz-3"
+                          >
+                            <div className="min-w-0">
+                              <p className="m-0 truncate text-sm font-medium text-wz-text-primary">
+                                {c.name}
+                              </p>
+                              <p className="m-0 text-[11px] text-amber-700">
+                                Outside CTC — paid from attendance hours × rate
+                              </p>
+                            </div>
+                            <span className="shrink-0 text-xs font-semibold text-amber-700">
+                              Not in CTC
+                            </span>
+                          </div>
+                        );
+                      }
                       return (
                         <div
                           key={c.code}

@@ -35,6 +35,9 @@ export type Department = {
   longitude?: number | null;
   geofenceRadiusMeters?: number | null;
   allowOutsideGeofence?: boolean;
+  /** Wage-sheet-only service charge; does not affect pay or CTC. */
+  includeServiceCharge?: boolean;
+  monthlyServiceCharge?: number | null;
   /** Distinct employee designation titles in this department. */
   designationCount?: number;
   linkedDesignations?: LinkedDesignation[];
@@ -66,6 +69,8 @@ export type DepartmentPayload = {
   longitude?: number | null;
   geofenceRadiusMeters?: number | null;
   allowOutsideGeofence?: boolean;
+  includeServiceCharge?: boolean;
+  monthlyServiceCharge?: number | null;
 };
 
 type DepartmentNameResponse =

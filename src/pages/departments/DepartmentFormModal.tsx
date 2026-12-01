@@ -142,6 +142,10 @@ export default function DepartmentFormModal({
       longitude: toNullableNumber(form.longitude),
       geofenceRadiusMeters: toNullableNumber(form.geofenceRadiusMeters),
       allowOutsideGeofence: form.allowOutsideGeofence !== false,
+      includeServiceCharge: Boolean(form.includeServiceCharge),
+      monthlyServiceCharge: form.includeServiceCharge
+        ? Number(form.monthlyServiceCharge) || 0
+        : 0,
     };
 
     submittingRef.current = true;
@@ -285,6 +289,50 @@ export default function DepartmentFormModal({
               placeholder="Enter here"
             />
           </Field>
+        </FormSection>
+
+        <FormSection
+          title="Service Charge"
+          description="Wage-sheet only. Service charge never affects employee pay, CTC, or employer contributions."
+        >
+          <Field
+            label="Include Service Charge in Payroll"
+            htmlFor="dep-include-service-charge"
+          >
+            <Select
+              id="dep-include-service-charge"
+              value={form.includeServiceCharge ? "yes" : "no"}
+              onChange={(e) => {
+                const enabled = e.target.value === "yes";
+                setField("includeServiceCharge", enabled);
+                if (!enabled) setField("monthlyServiceCharge", "");
+              }}
+            >
+              <option value="no">No</option>
+              <option value="yes">Yes</option>
+            </Select>
+          </Field>
+          {form.includeServiceCharge ? (
+            <Field
+              label="Monthly Service Charge per Employee (₹)"
+              htmlFor="dep-service-charge"
+              error={errors.monthlyServiceCharge}
+            >
+              <Input
+                id="dep-service-charge"
+                type="number"
+                min="0"
+                step="0.01"
+                inputMode="decimal"
+                value={form.monthlyServiceCharge}
+                onChange={(e) =>
+                  setField("monthlyServiceCharge", e.target.value)
+                }
+                placeholder="Enter here"
+                aria-invalid={Boolean(errors.monthlyServiceCharge)}
+              />
+            </Field>
+          ) : null}
         </FormSection>
 
         <FormSection
