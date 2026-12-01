@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Calculator } from "lucide-react";
 import {
   Button,
@@ -52,6 +52,8 @@ export type SalaryComponentModalProps = {
   component: SalaryComponent | null;
   components: SalaryComponent[];
   onClose: () => void;
+  /** Overtime has a dedicated per-hour modal — open it instead of this one. */
+  onOpenOvertime?: () => void;
 };
 
 const normalizeType = (type?: string): CalculationType =>
@@ -112,12 +114,22 @@ export function SalaryComponentModal({
   component,
   components,
   onClose,
+  onOpenOvertime,
 }: SalaryComponentModalProps) {
   const [form, setForm] = useState<ComponentForm>(() =>
     mode === "edit" && component ? formFor(component) : emptyForm(),
   );
+
   const [errors, setErrors] = useState<{ name?: string; code?: string }>({});
   const [submitError, setSubmitError] = useState<string | null>(null);
+
+  // Overtime is always handled by its dedicated per-hour modal.
+  useEffect(() => {
+    if (open && component?.code === "OT" && onOpenOvertime) {
+      onOpenOvertime();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, component?.code]);
 
   const createMutation = useCreateSalaryComponent();
   const updateMutation = useUpdateSalaryComponent();
@@ -144,6 +156,11 @@ export function SalaryComponentModal({
   const handlePresetChange = (value: string) => {
     if (submitError) setSubmitError(null);
     setErrors({});
+    if (value === "OT" && onOpenOvertime) {
+      onClose();
+      onOpenOvertime();
+      return;
+    }
     if (value === OTHER) {
       setForm((prev) => ({
         ...prev,

@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { ArrowRight, Plus, SquarePen, Trash2 } from "lucide-react";
+import { Plus, SquarePen, Trash2 } from "lucide-react";
 import {
   Badge,
   Button,
@@ -221,7 +221,7 @@ export function ShiftsWeekOffTab() {
     : null;
 
   return (
-    <div className="flex flex-col gap-wz-6">
+    <div className="flex flex-col gap-wz-6 max-[900px]:gap-wz-4">
       {listError ? (
         <div
           className="rounded-wz-md border border-wz-error/35 bg-wz-error/8 px-3.5 py-2.5 text-xs text-wz-error"
@@ -232,8 +232,8 @@ export function ShiftsWeekOffTab() {
       ) : null}
 
       {/* ── Existing Shifts ─────────────────────────────────── */}
-      <Card className="w-full">
-        <div className="flex flex-wrap items-center justify-between gap-wz-4">
+      <section className="flex w-full flex-col gap-wz-4">
+        <div className="flex flex-wrap items-center justify-between gap-wz-3">
           <h2 className="m-0 text-lg font-semibold text-wz-heading">
             Existing Shifts ({shifts.length})
           </h2>
@@ -260,18 +260,18 @@ export function ShiftsWeekOffTab() {
             {shiftsErrorMessage}
           </p>
         ) : shifts.length === 0 ? (
-          <div className="rounded-wz-md border border-wz-border bg-wz-neutral-50 px-4 py-6 text-center text-sm text-wz-text-muted">
+          <div className="rounded-wz-md border border-wz-border bg-white px-4 py-6 text-center text-sm text-wz-text-muted">
             No shifts configured yet.
           </div>
         ) : (
-          <div className="grid grid-cols-1 gap-wz-4 md:grid-cols-2 xl:grid-cols-3">
+          <div className="grid grid-cols-1 gap-wz-4 min-[900px]:grid-cols-2 xl:grid-cols-3">
             {shifts.map((shift) => (
               <div
                 key={shift._id}
-                className="flex flex-col rounded-wz-lg border border-wz-border bg-white p-wz-5"
+                className="flex flex-col rounded-wz-xl border border-wz-border bg-white p-wz-4 min-[900px]:p-wz-5"
               >
-                <div className="mb-3 flex items-center justify-between gap-2">
-                  <span className="text-base font-semibold text-wz-heading">
+                <div className="flex items-start justify-between gap-2">
+                  <span className="min-w-0 break-words text-base font-semibold text-wz-heading">
                     {shift.shiftName}
                   </span>
                   {/* Backend has no isActive yet — defaults to Active when absent. */}
@@ -282,61 +282,58 @@ export function ShiftsWeekOffTab() {
                   </Badge>
                 </div>
 
-                <div className="mb-4 flex items-center justify-between rounded-wz-md bg-wz-neutral-50 px-3 py-2.5">
-                  <div className="flex flex-col">
+                <div className="mt-3 flex items-start justify-between gap-4">
+                  <div className="flex flex-col gap-1">
                     <span className="text-[10px] font-semibold tracking-wide text-wz-text-muted uppercase">
                       Start
                     </span>
-                    <span className="text-base font-bold text-wz-heading">
+                    <span className="text-[22px] leading-none font-bold text-wz-heading">
                       {shift.startTime}
                     </span>
                   </div>
-                  <ArrowRight
-                    size={16}
-                    aria-hidden
-                    className="text-wz-text-muted"
-                  />
-                  <div className="flex flex-col items-end">
+                  <div className="flex flex-col items-end gap-1">
                     <span className="text-[10px] font-semibold tracking-wide text-wz-text-muted uppercase">
                       End
                     </span>
-                    <span className="text-base font-bold text-wz-heading">
+                    <span className="text-[22px] leading-none font-bold text-wz-heading">
                       {shift.endTime}
                     </span>
                   </div>
                 </div>
 
-                <div className="mb-2 flex items-center justify-between text-xs">
-                  <span className="text-wz-text-muted">Grace Period:</span>
-                  <span className="font-semibold text-wz-danger">
-                    {shift.graceTime} mins
-                  </span>
-                </div>
-                <div className="flex items-center justify-between text-xs">
-                  <span className="text-wz-text-muted">Late Mark Policy:</span>
-                  <span className="font-semibold text-wz-heading">
-                    {shift.status}
-                  </span>
+                <div className="mt-4 flex flex-col gap-3 text-xs">
+                  <div className="flex items-center justify-between gap-3">
+                    <span className="text-wz-text-muted">Grace Period:</span>
+                    <span className="font-semibold text-wz-danger">
+                      {shift.graceTime} mins
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between gap-3">
+                    <span className="text-wz-text-muted">Late Mark Policy:</span>
+                    <span className="font-semibold text-wz-heading">
+                      {shift.status}
+                    </span>
+                  </div>
                 </div>
 
-                <div className="mt-4 flex items-center justify-between border-t border-wz-border pt-3">
+                <div className="mt-4 flex items-center justify-between">
                   <span className="text-xs text-wz-text-muted">Action:</span>
-                  <div className="flex items-center gap-1.5">
+                  <div className="flex items-center gap-2">
                     <button
                       type="button"
-                      className="inline-flex size-8 cursor-pointer items-center justify-center rounded-wz-sm border border-wz-border bg-white text-wz-heading hover:bg-wz-hover"
+                      className="inline-flex size-7 cursor-pointer items-center justify-center rounded-wz-sm border-0 bg-transparent p-0 text-wz-heading hover:bg-wz-hover"
                       aria-label={`Edit ${shift.shiftName}`}
                       onClick={() => openEditShift(shift)}
                     >
-                      <SquarePen size={14} />
+                      <SquarePen size={16} />
                     </button>
                     <button
                       type="button"
-                      className="inline-flex size-8 cursor-pointer items-center justify-center rounded-wz-sm border border-wz-border bg-white text-wz-danger hover:bg-wz-hover"
+                      className="inline-flex size-7 cursor-pointer items-center justify-center rounded-wz-sm border-0 bg-transparent p-0 text-wz-danger hover:bg-wz-hover"
                       aria-label={`Delete ${shift.shiftName}`}
                       onClick={() => setDeleteTarget({ kind: "shift", item: shift })}
                     >
-                      <Trash2 size={14} />
+                      <Trash2 size={16} />
                     </button>
                   </div>
                 </div>
@@ -344,10 +341,10 @@ export function ShiftsWeekOffTab() {
             ))}
           </div>
         )}
-      </Card>
+      </section>
 
       {/* ── Add / Edit Week-Off Policy form ─────────────────── */}
-      <Card className="w-full">
+      <Card className="w-full max-[900px]:p-wz-4">
         <div className="flex flex-col gap-wz-4">
           <h2 className="m-0 text-lg font-semibold text-wz-heading">
             {editingWeekOffId ? "Edit Week-Off Policy" : "Add Week-Off Policy"}
@@ -436,7 +433,7 @@ export function ShiftsWeekOffTab() {
       </Card>
 
       {/* ── Week-Off Policy table ───────────────────────────── */}
-      <Card className="w-full">
+      <Card className="w-full max-[900px]:p-wz-4">
         <div>
           <h2 className="m-0 text-lg font-semibold text-wz-heading">
             Week-Off Policy
@@ -464,68 +461,130 @@ export function ShiftsWeekOffTab() {
             Sunday off), then add department-specific rules if needed.
           </div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[760px] border-collapse">
-              <thead>
-                <tr>
-                  {["Scope", "Description", "Weekly Off Days", "Actions"].map(
-                    (label) => (
-                      <th key={label} className={thClass}>
-                        {label}
-                      </th>
-                    ),
-                  )}
-                </tr>
-              </thead>
-              <tbody>
-                {sortedWeekOffs.map((config) => (
-                  <tr key={config._id} className="hover:bg-wz-hover/40">
-                    <td className={tdClass}>
-                      <span className="font-semibold">
+          <>
+            {/* Phones: one card per policy so nothing needs horizontal scrolling. */}
+            <div className="flex flex-col gap-wz-3 min-[900px]:hidden">
+              {sortedWeekOffs.map((config) => (
+                <div
+                  key={config._id}
+                  className="rounded-wz-lg border border-wz-border bg-white p-wz-4"
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="m-0 text-sm font-semibold text-wz-heading">
                         {config.department || "All Departments (Default)"}
-                      </span>
-                    </td>
-                    <td className={tdClass}>
-                      <span className="text-wz-text-muted">
+                      </p>
+                      <p className="m-0 mt-0.5 text-xs text-wz-text-muted">
                         {config.department
                           ? "Department-specific policy"
                           : "Fallback for departments without their own policy"}
+                      </p>
+                    </div>
+                    <div className="flex shrink-0 items-center gap-2">
+                      <button
+                        type="button"
+                        className="inline-flex size-7 cursor-pointer items-center justify-center rounded-wz-sm border-0 bg-transparent p-0 text-wz-heading hover:bg-wz-hover"
+                        aria-label={`Edit ${config.department || "default"} week-off policy`}
+                        onClick={() => startEditWeekOff(config)}
+                      >
+                        <SquarePen size={16} />
+                      </button>
+                      <button
+                        type="button"
+                        className="inline-flex size-7 cursor-pointer items-center justify-center rounded-wz-sm border-0 bg-transparent p-0 text-wz-danger hover:bg-wz-hover"
+                        aria-label={`Delete ${config.department || "default"} week-off policy`}
+                        onClick={() =>
+                          setDeleteTarget({ kind: "weekOff", item: config })
+                        }
+                      >
+                        <Trash2 size={16} />
+                      </button>
+                    </div>
+                  </div>
+                  <div className="mt-3 flex flex-wrap gap-1.5">
+                    {config.weekOffDays?.length ? (
+                      config.weekOffDays.map((day) => (
+                        <span
+                          key={day}
+                          className="rounded-wz-sm bg-wz-neutral-100 px-2 py-1 text-[11px] font-semibold text-wz-heading"
+                        >
+                          {SHORT_DAY[day]}
+                        </span>
+                      ))
+                    ) : (
+                      <span className="text-xs text-wz-text-muted">
+                        No week-off
                       </span>
-                    </td>
-                    <td className={tdClass}>
-                      {config.weekOffDays?.length ? (
-                        config.weekOffDays.join(", ")
-                      ) : (
-                        <span className="text-wz-text-muted">No week-off</span>
-                      )}
-                    </td>
-                    <td className={tdClass}>
-                      <div className="flex items-center gap-1.5">
-                        <button
-                          type="button"
-                          className="inline-flex size-8 cursor-pointer items-center justify-center rounded-wz-sm border border-wz-border bg-white text-wz-heading hover:bg-wz-hover"
-                          aria-label={`Edit ${config.department || "default"} week-off policy`}
-                          onClick={() => startEditWeekOff(config)}
-                        >
-                          <SquarePen size={14} />
-                        </button>
-                        <button
-                          type="button"
-                          className="inline-flex size-8 cursor-pointer items-center justify-center rounded-wz-sm border border-wz-border bg-white text-wz-danger hover:bg-wz-hover"
-                          aria-label={`Delete ${config.department || "default"} week-off policy`}
-                          onClick={() =>
-                            setDeleteTarget({ kind: "weekOff", item: config })
-                          }
-                        >
-                          <Trash2 size={14} />
-                        </button>
-                      </div>
-                    </td>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            {/* Tablet/desktop: the full table. */}
+            <div className="overflow-x-auto max-[900px]:hidden">
+              <table className="w-full min-w-[760px] border-collapse">
+                <thead>
+                  <tr>
+                    {["Scope", "Description", "Weekly Off Days", "Actions"].map(
+                      (label) => (
+                        <th key={label} className={thClass}>
+                          {label}
+                        </th>
+                      ),
+                    )}
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody>
+                  {sortedWeekOffs.map((config) => (
+                    <tr key={config._id} className="hover:bg-wz-hover/40">
+                      <td className={tdClass}>
+                        <span className="font-semibold">
+                          {config.department || "All Departments (Default)"}
+                        </span>
+                      </td>
+                      <td className={tdClass}>
+                        <span className="text-wz-text-muted">
+                          {config.department
+                            ? "Department-specific policy"
+                            : "Fallback for departments without their own policy"}
+                        </span>
+                      </td>
+                      <td className={tdClass}>
+                        {config.weekOffDays?.length ? (
+                          config.weekOffDays.join(", ")
+                        ) : (
+                          <span className="text-wz-text-muted">No week-off</span>
+                        )}
+                      </td>
+                      <td className={tdClass}>
+                        <div className="flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            className="inline-flex size-8 cursor-pointer items-center justify-center rounded-wz-sm border border-wz-border bg-white text-wz-heading hover:bg-wz-hover"
+                            aria-label={`Edit ${config.department || "default"} week-off policy`}
+                            onClick={() => startEditWeekOff(config)}
+                          >
+                            <SquarePen size={14} />
+                          </button>
+                          <button
+                            type="button"
+                            className="inline-flex size-8 cursor-pointer items-center justify-center rounded-wz-sm border border-wz-border bg-white text-wz-danger hover:bg-wz-hover"
+                            aria-label={`Delete ${config.department || "default"} week-off policy`}
+                            onClick={() =>
+                              setDeleteTarget({ kind: "weekOff", item: config })
+                            }
+                          >
+                            <Trash2 size={14} />
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </>
         )}
       </Card>
 

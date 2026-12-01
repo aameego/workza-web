@@ -1,5 +1,12 @@
 import { useEffect, useMemo, useState } from "react";
-import { Plus, Search, SquarePen, Trash2, Upload } from "lucide-react";
+import {
+  CalendarDays,
+  Plus,
+  Search,
+  SquarePen,
+  Trash2,
+  Upload,
+} from "lucide-react";
 import {
   Badge,
   Button,
@@ -25,9 +32,9 @@ import HolidayFormModal from "./HolidayFormModal";
 const PAGE_SIZE = 10;
 
 const thClass =
-  "h-[54px] border-b border-wz-border bg-white px-4 text-left align-middle text-xs leading-[normal] font-semibold text-wz-heading";
+  "h-[54px] border-b border-wz-border bg-white px-4 text-left align-middle text-xs leading-[normal] font-semibold text-wz-heading max-[900px]:h-auto max-[900px]:px-1.5 max-[900px]:py-2.5 max-[900px]:text-[10px]";
 const tdClass =
-  "h-[60px] border-b border-wz-border px-4 py-0 align-middle text-xs leading-[normal] text-wz-heading";
+  "h-[60px] border-b border-wz-border px-4 py-0 align-middle text-xs leading-[normal] text-wz-heading max-[900px]:h-auto max-[900px]:px-1.5 max-[900px]:py-3 max-[900px]:text-[10px] max-[900px]:break-words";
 
 const TYPE_BADGE: Record<HolidayType, "info" | "success" | "warning" | "neutral"> = {
   National: "info",
@@ -168,33 +175,30 @@ export function HolidaysTab() {
         <h2 className="m-0 text-lg leading-[23px] font-bold text-wz-heading">
           Holiday Calendar
         </h2>
-        <p className="m-0 mt-1 text-xs leading-[15px] text-wz-text-muted">
+        <p className="m-0 mt-1 text-sm leading-5 text-wz-text-muted">
           Manage organization-wide and department-specific paid holidays.
         </p>
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-wz-4">
-        <label className="relative w-[300px] max-w-full">
-          <Search
-            size={16}
-            aria-hidden
-            className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-wz-text-muted"
-          />
-          <input
-            type="search"
-            value={searchInput}
-            onChange={(e) => setSearchInput(e.target.value)}
-            placeholder="Search by holiday name..."
-            aria-label="Search holidays"
-            className="box-border h-10 w-full rounded-wz-md border border-wz-border bg-white py-0 pr-3 pl-9 text-[13px] text-wz-heading outline-none placeholder:text-wz-text-muted focus:border-wz-primary focus:shadow-[0_0_0_3px_var(--wz-state-hover)]"
-          />
-        </label>
+      <div className="flex flex-col gap-wz-4 min-[900px]:flex-row min-[900px]:flex-wrap min-[900px]:items-center min-[900px]:justify-between">
+        {/* Phones: search + Type + Year share one row. */}
+        <div className="flex w-full min-w-0 items-center gap-wz-2 min-[900px]:w-auto min-[900px]:gap-wz-4">
+          <label className="relative min-w-0 flex-1 min-[900px]:w-[300px] min-[900px]:flex-none">
+            <Search
+              size={16}
+              aria-hidden
+              className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-wz-text-muted"
+            />
+            <input
+              type="search"
+              value={searchInput}
+              onChange={(e) => setSearchInput(e.target.value)}
+              placeholder="Search by name.."
+              aria-label="Search holidays"
+              className="box-border h-10 w-full rounded-wz-md border border-wz-border bg-white py-0 pr-3 pl-9 text-[13px] text-wz-heading outline-none placeholder:text-wz-text-muted focus:border-wz-primary focus:shadow-[0_0_0_3px_var(--wz-state-hover)] max-[900px]:text-sm"
+            />
+          </label>
 
-        <div
-          className="flex flex-wrap items-center gap-wz-4"
-          role="group"
-          aria-label="Holiday filters"
-        >
           <FilterSelect
             value={typeFilter}
             onChange={(e) => {
@@ -202,6 +206,7 @@ export function HolidaysTab() {
               setPage(1);
             }}
             aria-label="Filter by type"
+            className="max-[900px]:px-2.5 max-[900px]:text-sm"
           >
             <option value="">Type</option>
             {HOLIDAY_TYPES.map((type) => (
@@ -217,17 +222,27 @@ export function HolidaysTab() {
               setPage(1);
             }}
             aria-label="Filter by year"
+            icon={<CalendarDays size={14} aria-hidden className="shrink-0" />}
+            className="max-[900px]:px-2.5 max-[900px]:text-sm"
           >
             {[currentYear - 1, currentYear, currentYear + 1].map((y) => (
               <option key={y} value={y}>
-                {y}
+                Year {y}
               </option>
             ))}
           </FilterSelect>
+        </div>
+
+        <div
+          className="flex w-full items-center gap-wz-3 min-[900px]:w-auto min-[900px]:gap-wz-4"
+          role="group"
+          aria-label="Holiday actions"
+        >
           <Button
             variant="secondary"
             size="toolbar"
             type="button"
+            className="max-[900px]:h-11 max-[900px]:flex-1 max-[900px]:text-sm"
             onClick={() => {
               setToolbarError(null);
               setBulkOpen(true);
@@ -240,6 +255,7 @@ export function HolidaysTab() {
             variant="primary"
             size="toolbar"
             type="button"
+            className="max-[900px]:h-11 max-[900px]:flex-1 max-[900px]:text-sm"
             onClick={openCreate}
           >
             <Plus className="size-4" aria-hidden />
@@ -277,7 +293,7 @@ export function HolidaysTab() {
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[1100px] border-collapse">
+            <table className="w-full border-collapse max-[900px]:table-fixed min-[900px]:min-w-[1100px]">
               <thead>
                 <tr>
                   {[
@@ -290,7 +306,14 @@ export function HolidaysTab() {
                     "Type",
                     "Actions",
                   ].map((label) => (
-                    <th key={label} className={thClass}>
+                    <th
+                      key={label}
+                      className={`${thClass} ${
+                        label.startsWith("Created By")
+                          ? "max-[900px]:hidden"
+                          : ""
+                      }`}
+                    >
                       {label}
                     </th>
                   ))}
@@ -322,11 +345,14 @@ export function HolidaysTab() {
                     <td className={tdClass}>
                       {holiday.department || "All Departments"}
                     </td>
-                    <td className={tdClass}>
+                    <td className={`${tdClass} max-[900px]:hidden`}>
                       {holiday.createdBy || "HR/Admin"}
                     </td>
                     <td className={tdClass}>
-                      <Badge status={TYPE_BADGE[holiday.type] ?? "neutral"}>
+                      <Badge
+                        status={TYPE_BADGE[holiday.type] ?? "neutral"}
+                        className="max-[900px]:px-1 max-[900px]:py-1 max-[900px]:text-[8px] max-[900px]:leading-[10px] max-[900px]:whitespace-normal"
+                      >
                         {holidayTypeLabel(holiday.type)}
                       </Badge>
                     </td>
@@ -334,7 +360,7 @@ export function HolidaysTab() {
                       <div className="flex items-center gap-1.5">
                         <button
                           type="button"
-                          className="inline-flex size-8 cursor-pointer items-center justify-center rounded-wz-sm border border-wz-border bg-white text-wz-heading hover:bg-wz-hover disabled:cursor-not-allowed disabled:opacity-50"
+                          className="inline-flex size-8 cursor-pointer items-center justify-center rounded-wz-sm border border-wz-border bg-white text-wz-heading hover:bg-wz-hover disabled:cursor-not-allowed disabled:opacity-50 max-[900px]:size-4 max-[900px]:border-0 max-[900px]:bg-transparent"
                           aria-label={`Edit ${holiday.name}`}
                           disabled={!holiday._id}
                           onClick={() => openEdit(holiday)}
@@ -343,7 +369,7 @@ export function HolidaysTab() {
                         </button>
                         <button
                           type="button"
-                          className="inline-flex size-8 cursor-pointer items-center justify-center rounded-wz-sm border border-wz-border bg-white text-wz-danger hover:bg-wz-hover disabled:cursor-not-allowed disabled:opacity-50"
+                          className="inline-flex size-8 cursor-pointer items-center justify-center rounded-wz-sm border border-wz-border bg-white text-wz-danger hover:bg-wz-hover disabled:cursor-not-allowed disabled:opacity-50 max-[900px]:size-4 max-[900px]:border-0 max-[900px]:bg-transparent"
                           aria-label={`Delete ${holiday.name}`}
                           disabled={!holiday._id}
                           onClick={() => requestDelete(holiday)}
@@ -360,12 +386,25 @@ export function HolidaysTab() {
         )}
 
         {!isLoading && !isError && total > 0 ? (
-          <Pagination
-            page={pageSafe}
-            pages={pages}
-            onPageChange={setPage}
-            summary={`Showing ${(pageSafe - 1) * PAGE_SIZE + 1}–${Math.min(pageSafe * PAGE_SIZE, total)} of ${total} entries`}
-          />
+          <>
+            <div className="max-[900px]:hidden">
+              <Pagination
+                page={pageSafe}
+                pages={pages}
+                onPageChange={setPage}
+                summary={`Showing ${(pageSafe - 1) * PAGE_SIZE + 1}–${Math.min(pageSafe * PAGE_SIZE, total)} of ${total} entries`}
+              />
+            </div>
+            <div className="min-[900px]:hidden">
+              <Pagination
+                variant="compact"
+                page={pageSafe}
+                pages={pages}
+                onPageChange={setPage}
+                summary={`Showing ${(pageSafe - 1) * PAGE_SIZE + 1}–${Math.min(pageSafe * PAGE_SIZE, total)} of ${total} entries`}
+              />
+            </div>
+          </>
         ) : null}
       </div>
 

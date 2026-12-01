@@ -206,6 +206,7 @@ export type MarkMonthAttendancePayload = {
   year: number;
   totalWorkingDays: number | string;
   incentiveDays?: number | string;
+  overtimeHours?: number | string;
   notes?: string;
 };
 

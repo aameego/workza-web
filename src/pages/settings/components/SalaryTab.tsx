@@ -33,12 +33,13 @@ import {
   type StructureItem,
 } from "../../../services/salaryStructureService";
 import SalaryComponentModal from "./SalaryComponentModal";
+import OvertimeComponentModal from "./OvertimeComponentModal";
 import SalaryStructureModal from "./SalaryStructureModal";
 
 const thClass =
-  "h-[54px] border-b border-wz-border bg-white px-4 text-left align-middle text-xs leading-[normal] font-semibold text-wz-heading";
+  "h-[54px] border-b border-wz-border bg-white px-4 text-left align-middle text-xs leading-[normal] font-semibold text-wz-heading max-[900px]:h-auto max-[900px]:bg-wz-neutral-50 max-[900px]:px-1.5 max-[900px]:py-2.5 max-[900px]:text-[10px]";
 const tdClass =
-  "h-[60px] border-b border-wz-border px-4 py-0 align-middle text-xs leading-[normal] text-wz-heading";
+  "h-[60px] border-b border-wz-border px-4 py-0 align-middle text-xs leading-[normal] text-wz-heading max-[900px]:h-auto max-[900px]:px-1.5 max-[900px]:py-3 max-[900px]:text-[10px] max-[900px]:break-words";
 
 const PAGE_SIZE = 10;
 
@@ -83,6 +84,8 @@ export function SalaryTab() {
     useState<StructureTarget | null>(null);
   const [componentTarget, setComponentTarget] =
     useState<ComponentTarget | null>(null);
+  const [otTarget, setOtTarget] = useState<SalaryComponent | null>(null);
+  const [otModalOpen, setOtModalOpen] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<DeleteTarget | null>(null);
   const [templateTarget, setTemplateTarget] = useState<SalaryTemplate | null>(
     null,
@@ -203,20 +206,25 @@ export function SalaryTab() {
     if (!items || items.length === 0) {
       return <span className="text-wz-text-muted">None</span>;
     }
+    const names = items.map((item) => {
+      const id = structureItemId(item);
+      const comp = components.find((c) => c._id === id);
+      const ref =
+        item.componentId && typeof item.componentId === "object"
+          ? item.componentId
+          : null;
+      return comp?.name || ref?.name || comp?.code || ref?.code || "Unknown";
+    });
     return (
-      <div className="flex flex-wrap gap-1">
-        {items.map((item, idx) => {
-          const id = structureItemId(item);
-          const comp = components.find((c) => c._id === id);
-          const ref =
-            item.componentId && typeof item.componentId === "object"
-              ? item.componentId
-              : null;
-          const name =
-            comp?.name || ref?.name || comp?.code || ref?.code || "Unknown";
-          return (
+      <>
+        {/* Phones: the squeezed table reads better as a plain comma list. */}
+        <span className="text-wz-heading min-[900px]:hidden">
+          {names.join(", ")}
+        </span>
+        <div className="flex flex-wrap gap-1 max-[900px]:hidden">
+          {names.map((name, idx) => (
             <span
-              key={`${id ?? "item"}-${idx}`}
+              key={`${name}-${idx}`}
               className={cn(
                 "inline-flex items-center rounded-full px-2 py-0.5 text-[11px] leading-4 font-medium",
                 tone === "earning"
@@ -226,9 +234,9 @@ export function SalaryTab() {
             >
               {name}
             </span>
-          );
-        })}
-      </div>
+          ))}
+        </div>
+      </>
     );
   };
 
@@ -258,7 +266,7 @@ export function SalaryTab() {
         />
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-1.5">
-            <span className="text-sm leading-5 font-semibold text-wz-heading">
+            <span className="text-sm leading-5 font-semibold text-wz-heading max-[900px]:text-[15px] max-[900px]:leading-6">
               {comp.name}
             </span>
             {comp.isSystem ? (
@@ -282,7 +290,7 @@ export function SalaryTab() {
               </Badge>
             ) : null}
           </div>
-          <p className="m-0 mt-0.5 truncate text-xs leading-4 text-wz-text-muted">
+          <p className="m-0 mt-0.5 truncate text-xs leading-4 text-wz-text-muted max-[900px]:text-[13px] max-[900px]:leading-5">
             {componentCalcLabel(comp)}
           </p>
         </div>
@@ -293,9 +301,9 @@ export function SalaryTab() {
             title="Edit"
             disabled={componentsQuery.isLoading}
             onClick={() => setComponentTarget({ mode: "edit", component: comp })}
-            className="inline-flex size-8 cursor-pointer items-center justify-center rounded-wz-sm border border-wz-border bg-white text-wz-heading hover:bg-wz-hover disabled:cursor-not-allowed"
+            className="inline-flex size-8 cursor-pointer items-center justify-center rounded-wz-sm border border-wz-border bg-white text-wz-heading hover:bg-wz-hover disabled:cursor-not-allowed max-[900px]:size-7 max-[900px]:border-0 max-[900px]:bg-transparent"
           >
-            <SquarePen size={14} />
+            <SquarePen size={16} />
           </button>
           <button
             type="button"
@@ -307,9 +315,9 @@ export function SalaryTab() {
             }
             disabled={comp.isSystem || componentsQuery.isLoading}
             onClick={() => setDeleteTarget({ kind: "component", item: comp })}
-            className="inline-flex size-8 cursor-pointer items-center justify-center rounded-wz-sm border border-wz-border bg-white text-wz-danger hover:bg-wz-hover disabled:cursor-not-allowed disabled:text-wz-text-muted"
+            className="inline-flex size-8 cursor-pointer items-center justify-center rounded-wz-sm border border-wz-border bg-white text-wz-danger hover:bg-wz-hover disabled:cursor-not-allowed disabled:text-wz-text-muted max-[900px]:size-7 max-[900px]:border-0 max-[900px]:bg-transparent"
           >
-            <Trash2 size={14} />
+            <Trash2 size={16} />
           </button>
         </div>
       </div>
@@ -323,12 +331,12 @@ export function SalaryTab() {
     >
       <div
         className={cn(
-          "flex items-center justify-between px-3 py-2.5 text-xs font-semibold tracking-wide uppercase",
+          "flex items-center justify-between px-3 py-2.5 text-xs font-semibold tracking-wide uppercase max-[900px]:px-4 max-[900px]:py-3 max-[900px]:text-[13px]",
           toneClass[tone],
         )}
       >
         <span>{title}</span>
-        <Layers size={15} aria-hidden />
+        <Layers size={15} aria-hidden className="max-[900px]:hidden" />
       </div>
       {rows}
     </div>
@@ -349,8 +357,8 @@ export function SalaryTab() {
       ) : null}
 
       {/* ── Organization Salary Structure ───────────────────── */}
-      <Card className="w-full space-y-wz-5">
-        <div className="flex flex-wrap items-start justify-between gap-wz-4">
+      <Card className="w-full space-y-wz-5 max-[900px]:p-wz-4">
+        <div className="flex flex-col items-start gap-wz-4 min-[900px]:flex-row min-[900px]:flex-wrap min-[900px]:justify-between">
           <div>
             <h2 className="m-0 text-lg font-semibold text-wz-heading">
               Organization Salary Structure
@@ -363,6 +371,7 @@ export function SalaryTab() {
             variant="primary"
             size="toolbar"
             type="button"
+            className="max-[900px]:h-11 max-[900px]:px-5 max-[900px]:text-sm"
             disabled={components.length === 0}
             title={
               components.length === 0
@@ -405,8 +414,8 @@ export function SalaryTab() {
             </Button>
           </div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[820px] border-collapse">
+          <div className="overflow-x-auto rounded-wz-xl border border-wz-border">
+            <table className="w-full border-collapse max-[900px]:table-fixed min-[900px]:min-w-[820px]">
               <thead>
                 <tr>
                   {["Name", "Description", "Earnings", "Deductions", "Actions"].map(
@@ -448,7 +457,7 @@ export function SalaryTab() {
                           onClick={() =>
                             setStructureTarget({ mode: "edit", structure })
                           }
-                          className="inline-flex size-8 cursor-pointer items-center justify-center rounded-wz-sm border border-wz-border bg-white text-wz-heading hover:bg-wz-hover"
+                          className="inline-flex size-8 cursor-pointer items-center justify-center rounded-wz-sm border border-wz-border bg-white text-wz-heading hover:bg-wz-hover max-[900px]:size-4 max-[900px]:border-0 max-[900px]:bg-transparent"
                         >
                           <SquarePen size={14} />
                         </button>
@@ -459,7 +468,7 @@ export function SalaryTab() {
                           onClick={() =>
                             setDeleteTarget({ kind: "structure", item: structure })
                           }
-                          className="inline-flex size-8 cursor-pointer items-center justify-center rounded-wz-sm border border-wz-border bg-white text-wz-danger hover:bg-wz-hover"
+                          className="inline-flex size-8 cursor-pointer items-center justify-center rounded-wz-sm border border-wz-border bg-white text-wz-danger hover:bg-wz-hover max-[900px]:size-4 max-[900px]:border-0 max-[900px]:bg-transparent"
                         >
                           <Trash2 size={14} />
                         </button>
@@ -469,22 +478,36 @@ export function SalaryTab() {
                 ))}
               </tbody>
             </table>
-            <Pagination
-              page={pageSafe}
-              pages={pages}
-              onPageChange={setPage}
-              summary={`Showing ${(pageSafe - 1) * PAGE_SIZE + 1}–${Math.min(
-                pageSafe * PAGE_SIZE,
-                total,
-              )} of ${total} entries`}
-            />
+            <div className="max-[900px]:hidden">
+              <Pagination
+                page={pageSafe}
+                pages={pages}
+                onPageChange={setPage}
+                summary={`Showing ${(pageSafe - 1) * PAGE_SIZE + 1}–${Math.min(
+                  pageSafe * PAGE_SIZE,
+                  total,
+                )} of ${total} entries`}
+              />
+            </div>
+            <div className="min-[900px]:hidden">
+              <Pagination
+                variant="compact"
+                page={pageSafe}
+                pages={pages}
+                onPageChange={setPage}
+                summary={`Showing ${(pageSafe - 1) * PAGE_SIZE + 1}–${Math.min(
+                  pageSafe * PAGE_SIZE,
+                  total,
+                )} of ${total} entries`}
+              />
+            </div>
           </div>
         )}
       </Card>
 
       {/* ── Salary Components ───────────────────────────────── */}
-      <Card className="w-full space-y-wz-5">
-        <div className="flex flex-wrap items-start justify-between gap-wz-4">
+      <Card className="w-full space-y-wz-5 max-[900px]:p-wz-4">
+        <div className="flex flex-col items-start gap-wz-4 min-[900px]:flex-row min-[900px]:flex-wrap min-[900px]:justify-between">
           <div>
             <h2 className="m-0 text-lg font-semibold text-wz-heading">
               Salary Components
@@ -494,12 +517,13 @@ export function SalaryTab() {
               out (deductions).
             </p>
           </div>
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex w-full items-center gap-wz-3 min-[900px]:w-auto min-[900px]:flex-wrap min-[900px]:gap-2">
             {templates.length > 0 ? (
               <FilterSelect
                 aria-label="Apply Template"
                 value=""
                 disabled={componentsQuery.isLoading}
+                className="max-[900px]:h-11 max-[900px]:flex-1 max-[900px]:justify-between max-[900px]:text-sm"
                 onChange={(e) => {
                   const key = e.target.value;
                   const template = templates.find((t) => t.key === key);
@@ -520,6 +544,7 @@ export function SalaryTab() {
               variant="primary"
               size="toolbar"
               type="button"
+              className="max-[900px]:h-11 max-[900px]:flex-1 max-[900px]:text-sm"
               disabled={componentsQuery.isLoading}
               onClick={() => setComponentTarget({ mode: "create", component: null })}
             >
@@ -546,7 +571,7 @@ export function SalaryTab() {
             first component.
           </div>
         ) : (
-          <div className="grid grid-cols-1 gap-wz-4 md:grid-cols-2 xl:grid-cols-3">
+          <div className="grid grid-cols-1 gap-wz-4 min-[900px]:grid-cols-2 xl:grid-cols-3">
             {panel(
               "Earnings",
               "earning",
@@ -610,6 +635,21 @@ export function SalaryTab() {
         component={componentTarget?.component ?? null}
         components={components}
         onClose={() => setComponentTarget(null)}
+        onOpenOvertime={() => {
+          setComponentTarget(null);
+          setOtTarget(componentTarget?.component ?? null);
+          setOtModalOpen(true);
+        }}
+      />
+
+      <OvertimeComponentModal
+        open={otModalOpen}
+        component={otTarget}
+        components={components}
+        onClose={() => {
+          setOtModalOpen(false);
+          setOtTarget(null);
+        }}
       />
 
       <ConfirmDialog

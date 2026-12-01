@@ -122,6 +122,7 @@ export const COMPONENT_PRESETS: ComponentPreset[] = [
   { code: "SPECIAL", name: "Special Allowance", category: "Earning" },
   { code: "BONUS", name: "Performance Bonus", category: "Earning" },
   { code: "CCA", name: "City Compensatory Allowance", category: "Earning" },
+  { code: "OT", name: "Overtime", category: "Earning" },
   {
     code: "PF_EE",
     name: "Employee Provident Fund",

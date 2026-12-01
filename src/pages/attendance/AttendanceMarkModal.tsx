@@ -50,6 +50,7 @@ export default function AttendanceMarkModal({
   const [monthValue, setMonthValue] = useState("");
   const [workingDays, setWorkingDays] = useState("");
   const [incentiveDays, setIncentiveDays] = useState("");
+  const [overtimeHours, setOvertimeHours] = useState("");
   const [notes, setNotes] = useState("");
   const [error, setError] = useState<string | null>(null);
   const dayMutation = useMarkAttendance();
@@ -67,6 +68,7 @@ export default function AttendanceMarkModal({
     setMonthValue(`${now.getFullYear()}-${now.getMonth() + 1}`);
     setWorkingDays("");
     setIncentiveDays("");
+    setOvertimeHours("");
     setNotes("");
     setError(null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -129,6 +131,7 @@ export default function AttendanceMarkModal({
         year: y || now.getFullYear(),
         totalWorkingDays: workingDays.trim(),
         incentiveDays: incentiveDays.trim() || "0",
+        overtimeHours: overtimeHours.trim() || "0",
         notes: notes.trim(),
       });
       onSaved?.("Monthly attendance saved successfully.");
@@ -260,7 +263,16 @@ export default function AttendanceMarkModal({
                 onChange={(e) => setIncentiveDays(e.target.value)}
               />
             </Field>
-            <div />
+            <Field label="Overtime Hours (OT)">
+              <Input
+                type="number"
+                step="any"
+                min={0}
+                placeholder="e.g., 2.5"
+                value={overtimeHours}
+                onChange={(e) => setOvertimeHours(e.target.value)}
+              />
+            </Field>
             <p className="m-0 -mt-4 flex min-h-7 items-center rounded-wz-sm bg-[#fff7e8] px-3 text-[11px] text-[#93370d] col-span-2">
               An existing monthly record for this month is replaced. Months that already have daily attendance can't be marked here.
             </p>

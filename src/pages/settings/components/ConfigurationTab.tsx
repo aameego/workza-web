@@ -70,7 +70,7 @@ export function ConfigurationTab() {
       ) : null}
 
       {/* Attendance */}
-      <Card className="space-y-wz-5">
+      <Card className="space-y-wz-5 max-[900px]:p-wz-4">
         <div>
           <h2 className="m-0 text-base font-semibold text-wz-heading">Attendance</h2>
           <p className="m-0 mt-0.5 text-sm text-wz-text-muted">
@@ -97,8 +97,10 @@ export function ConfigurationTab() {
               disabled={updateAttendance.isPending || attendanceOverride !== null}
               helpId="auto-mark-help"
             />
-            <div id="auto-mark-help" className="mt-2 flex flex-col gap-1 pl-[52px] text-xs text-wz-text-muted">
-              <p className="m-0">Runs every day at 11:30 PM (India time).</p>
+            <div
+              id="auto-mark-help"
+              className="mt-2 pl-[52px] text-xs leading-5 text-wz-text-muted"
+            >
               <p className="m-0">{HELP.autoMark}</p>
             </div>
           </div>
@@ -106,7 +108,7 @@ export function ConfigurationTab() {
       </Card>
 
       {/* AI help */}
-      <Card className="space-y-wz-5">
+      <Card className="space-y-wz-5 max-[900px]:p-wz-4">
         <div>
           <h2 className="m-0 text-base font-semibold text-wz-heading">AI help</h2>
           <p className="m-0 mt-0.5 text-sm text-wz-text-muted">
@@ -129,17 +131,15 @@ export function ConfigurationTab() {
         ) : (
           <>
             <div className="rounded-wz-lg bg-wz-hover p-wz-4">
-              <div className="flex items-center justify-between gap-wz-4">
-                <span className="text-sm font-semibold text-wz-heading">
-                  Used this month
-                </span>
-                <strong className="text-sm text-wz-heading">
-                  {usd(ai.data?.usedThisMonthUsd ?? 0)} of{" "}
-                  {usd(ai.data?.monthlyBudgetUsd ?? 20)}
-                </strong>
-              </div>
+              <p className="m-0 text-sm font-semibold text-wz-heading">
+                Used this month
+              </p>
               <p className="m-0 mt-1 text-xs text-wz-text-muted">
                 The allowance resets on the 1st of each month.
+              </p>
+              <p className="m-0 mt-3 text-right text-sm font-semibold text-wz-heading">
+                {usd(ai.data?.usedThisMonthUsd ?? 0)} of{" "}
+                {usd(ai.data?.monthlyBudgetUsd ?? 20)}
               </p>
             </div>
 

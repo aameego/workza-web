@@ -40,6 +40,22 @@ const normalizeType = (type?: string): CalculationType =>
     ? "CustomFormula"
     : ((type || "FixedMonthly") as CalculationType);
 
+/** Overtime (OT) is a per-hour component: only these three modes are offered. */
+const OT_MODES: Array<{ value: CalculationType; label: string }> = [
+  { value: "FixedMonthly", label: "Fixed per-hour rate" },
+  { value: "PercentOfComponent", label: "% of component (per hour)" },
+  { value: "CustomFormula", label: "Custom formula (per hour)" },
+];
+const isOvertimeComponent = (component: SalaryComponent) =>
+  String(component.code || "").toUpperCase() === "OT" && component.category === "Earning";
+const isOtMode = (type: CalculationType) =>
+  type === "FixedMonthly" || type === "PercentOfComponent" || type === "CustomFormula";
+const normalizeOtType = (type: CalculationType): CalculationType => {
+  if (type === "Manual") return "FixedMonthly";
+  if (type === "Formula") return "CustomFormula";
+  return isOtMode(type) ? type : "FixedMonthly";
+};
+
 const isPercentType = (type: CalculationType) =>
   type === "PercentOfComponent" ||
   type === "PercentOfGross" ||
@@ -90,9 +106,21 @@ export function AdjustComponentOverrideModal({
   onReset,
   onClose,
 }: AdjustComponentOverrideModalProps) {
-  const [form, setForm] = useState<OverrideForm>(() =>
-    effectiveValues(component, entry),
-  );
+  const isOt = isOvertimeComponent(component);
+  const [form, setForm] = useState<OverrideForm>(() => {
+    const values = effectiveValues(component, entry);
+    if (!isOt) return values;
+    const mode = normalizeOtType(values.calculationType);
+    return {
+      ...values,
+      calculationType: mode,
+      // For OT the rate is a per-hour rate (fixed ₹/hr or a fraction for % mode).
+      ratePct: mode === "PercentOfComponent" ? values.ratePct : 0,
+      cap: "",
+      threshold: "",
+      fixedAmount: 0,
+    };
+  });
   const [error, setError] = useState<string | null>(null);
 
   const setField = <K extends keyof OverrideForm>(
@@ -107,6 +135,72 @@ export function AdjustComponentOverrideModal({
 
   const handleSave = () => {
     const type = form.calculationType;
+
+    // Overtime overrides only store the per-hour rate configuration.
+    if (isOt) {
+      const mode = normalizeOtType(type);
+      if (mode === "FixedMonthly" && !(Number(form.ratePct) > 0)) {
+        setError("Enter a per-hour rate greater than 0.");
+        return;
+      }
+      if (mode === "PercentOfComponent") {
+        if (!form.baseComponent) {
+          setError("Select the base component for the percentage.");
+          return;
+        }
+        if (!(Number(form.ratePct) > 0)) {
+          setError("Percentage rate must be greater than 0.");
+          return;
+        }
+      }
+      if (mode === "CustomFormula") {
+        const fErr = validateFormula(
+          form.formulaExpression,
+          component.code,
+          components.filter((c) => c._id !== component._id),
+        );
+        if (fErr) {
+          setError(fErr);
+          return;
+        }
+        const evalRes = evaluateFormula(form.formulaExpression, {
+          BASIC: 30000,
+          HRA: 15000,
+          GROSS: 50000,
+          CTC: 60000,
+        });
+        if (!evalRes.ok) {
+          setError(`Formula error: ${evalRes.error}`);
+          return;
+        }
+      }
+
+      const next: StructureItem = { componentId: component._id };
+      const globalType = normalizeOtType(normalizeType(component.calculationType));
+      if (mode !== globalType) next.calculationTypeOverride = mode;
+
+      if (mode === "FixedMonthly" || mode === "PercentOfComponent") {
+        const rate =
+          mode === "PercentOfComponent"
+            ? Number(form.ratePct) / 100
+            : Number(form.ratePct);
+        if (rate !== (component.rate || 0)) next.rateOverride = rate;
+        if (mode === "PercentOfComponent") {
+          const base = String(form.baseComponent || "").toUpperCase();
+          if (base && base !== (component.baseComponent || "")) {
+            next.baseComponentOverride = base;
+          }
+        }
+      } else if (mode === "CustomFormula") {
+        const expr = form.formulaExpression.trim();
+        if (expr !== (component.formulaExpression || "").trim()) {
+          next.formulaOverride = expr;
+        }
+      }
+      // OT is always outside CTC and never uses fixed amounts / caps / thresholds.
+      onSave(next);
+      return;
+    }
 
     if (type === "PercentOfComponent" && !form.baseComponent) {
       setError("Please select a Base Component for this calculation type.");
@@ -238,28 +332,137 @@ export function AdjustComponentOverrideModal({
           </div>
         ) : null}
 
-        <Field
-          label="Calculation type for this structure"
-          htmlFor="override-calc-type"
-        >
-          <Select
-            id="override-calc-type"
-            value={type}
-            onChange={(e) =>
-              setField("calculationType", e.target.value as CalculationType)
-            }
-          >
-            {calcOptions.map((opt) => (
-              <option key={opt.value} value={opt.value}>
-                {opt.label}
-              </option>
-            ))}
-          </Select>
-          <p className="m-0 text-xs leading-4 text-wz-text-muted">
-            Global is <b>{calculationTypeLabel(component.calculationType)}</b>.
-            Changing here affects only this structure’s split &amp; payroll.
-          </p>
-        </Field>
+        {isOt ? (
+          <>
+            <Field
+              label="How is the hourly overtime rate set?"
+              htmlFor="override-calc-type"
+            >
+              <Select
+                id="override-calc-type"
+                value={type}
+                onChange={(e) =>
+                  setField("calculationType", normalizeOtType(e.target.value as CalculationType))
+                }
+              >
+                {OT_MODES.map((opt) => (
+                  <option key={opt.value} value={opt.value}>
+                    {opt.label}
+                  </option>
+                ))}
+              </Select>
+              <p className="m-0 text-xs leading-4 text-wz-text-muted">
+                Overtime pay = overtime hours × hourly rate. This override
+                applies only to this structure and stays outside CTC.
+              </p>
+            </Field>
+
+            {type === "FixedMonthly" ? (
+              <Field
+                label="Per-hour rate (₹/hr)"
+                htmlFor="override-rate"
+                required
+                hint={`Global: ₹${component.rate || 0}/hr`}
+              >
+                <Input
+                  id="override-rate"
+                  type="number"
+                  min={0}
+                  step="any"
+                  inputMode="decimal"
+                  value={form.ratePct}
+                  onChange={(e) =>
+                    setField(
+                      "ratePct",
+                      e.target.value === "" ? "" : Number(e.target.value),
+                    )
+                  }
+                />
+              </Field>
+            ) : null}
+
+            {type === "PercentOfComponent" ? (
+              <div className="grid grid-cols-1 gap-wz-4 sm:grid-cols-2">
+                <Field
+                  label="Base component"
+                  htmlFor="override-base"
+                  required
+                  hint={`Global: ${component.baseComponent || "—"}`}
+                >
+                  <Select
+                    id="override-base"
+                    value={form.baseComponent}
+                    onChange={(e) => setField("baseComponent", e.target.value)}
+                  >
+                    <option value="">Select base…</option>
+                    {baseOptions
+                      .filter((c) => c.category === "Earning")
+                      .map((c) => (
+                        <option key={c.code} value={c.code}>
+                          {c.name} ({c.code})
+                        </option>
+                      ))}
+                  </Select>
+                </Field>
+                <Field
+                  label="Percentage (12 = 12%)"
+                  htmlFor="override-rate"
+                  required
+                  hint={`Per-hour rate = percentage of the base monthly amount. Global: ${globalRatePct.toFixed(2)}%`}
+                >
+                  <Input
+                    id="override-rate"
+                    type="number"
+                    min={0}
+                    step="any"
+                    inputMode="decimal"
+                    value={form.ratePct}
+                    onChange={(e) =>
+                      setField(
+                        "ratePct",
+                        e.target.value === "" ? "" : Number(e.target.value),
+                      )
+                    }
+                  />
+                </Field>
+              </div>
+            ) : null}
+
+            {type === "CustomFormula" ? (
+              <FormulaExpressionField
+                id="override-formula"
+                value={form.formulaExpression}
+                onChange={(value) => setField("formulaExpression", value)}
+                components={components.filter((c) => c._id !== component._id)}
+                selfCode={component.code}
+                hint={`The formula result is the per-hour rate, multiplied by overtime hours. Global: ${component.formulaExpression || "—"}`}
+              />
+            ) : null}
+          </>
+        ) : (
+          <>
+            <Field
+              label="Calculation type for this structure"
+              htmlFor="override-calc-type"
+            >
+              <Select
+                id="override-calc-type"
+                value={type}
+                onChange={(e) =>
+                  setField("calculationType", e.target.value as CalculationType)
+                }
+              >
+                {calcOptions.map((opt) => (
+                  <option key={opt.value} value={opt.value}>
+                    {opt.label}
+                  </option>
+                ))}
+              </Select>
+              <p className="m-0 text-xs leading-4 text-wz-text-muted">
+                Global is <b>{calculationTypeLabel(component.calculationType)}</b>.
+                Changing here affects only this structure’s split &amp; payroll.
+              </p>
+            </Field>
 
         {showFixed ? (
           <Field
@@ -422,6 +625,8 @@ export function AdjustComponentOverrideModal({
             />
           </Field>
         </div>
+          </>
+        )}
       </div>
     </Modal>
   );
