@@ -1,9 +1,8 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Button, Field, Input, showSuccessToast } from "../../design-system";
 import { ApiError } from "../../lib/apiClient";
 import { useRegularizationConfig, useSaveRegularizationConfig } from "../../hooks/useRegularization";
 import type { RegularizationConfig as Config } from "../../services/regularizationService";
-import { RegPanel } from "./RegularizationRequests";
 import {
   configFromDraft,
   daysInMonth,
@@ -12,6 +11,18 @@ import {
   validateConfigDraft,
   type ConfigDraft,
 } from "./regularizationViewModel";
+
+function RegPanel({ title, sub, children }: { title: string; sub: string; children: ReactNode }) {
+  return (
+    <section className="flex flex-col gap-4 rounded-[8px] border border-[#dde3eb] bg-white p-5 max-md:p-4">
+      <div className="flex flex-col gap-2">
+        <h2 className="m-0 text-lg leading-[27px] font-semibold text-wz-heading">{title}</h2>
+        <p className="m-0 text-[13px] leading-5 text-wz-text-secondary">{sub}</p>
+      </div>
+      {children}
+    </section>
+  );
+}
 
 /** Figma 288:158277 Configuration tab. Admin/HR only (route-gated on the backend too). */
 export function RegularizationConfig() {

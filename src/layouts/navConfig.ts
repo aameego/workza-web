@@ -201,6 +201,12 @@ export const crumbsForPath = (pathname: string, search = ""): PageCrumb[] => {
   if (path === "/employees" && internsTab) {
     return [{ label: "Interns" }];
   }
+  if (path === "/regularization/edit") {
+    return [{ label: "Records", path: "/regularization" }, { label: "Edit Records" }];
+  }
+  if (path === "/regularization/settings") {
+    return [{ label: "Records", path: "/regularization" }, { label: "Settings" }];
+  }
   return [];
 };
 

@@ -17,6 +17,8 @@ import ViewInternPage from "./pages/interns/ViewInternPage";
 import DepartmentsPage from "./pages/departments/DepartmentsPage";
 import OrganizationPage from "./pages/settings/OrganizationPage";
 import RegularizationPage from "./pages/regularization/RegularizationPage";
+import RegularizationEditPage from "./pages/regularization/RegularizationEditPage";
+import { RegularizationConfig } from "./pages/regularization/RegularizationConfig";
 
 import { getAuthToken } from "./lib/authStorage";
 import { APP_NAV_ITEMS } from "./layouts/navConfig";
@@ -66,6 +68,8 @@ function App() {
 
           <Route path="letters" element={<EmptyScreen />} />
           <Route path="leave/policy" element={<LeavePolicyPage />} />
+          <Route path="regularization/edit" element={<RegularizationEditPage />} />
+          <Route path="regularization/settings" element={<RegularizationConfig />} />
           {APP_NAV_ITEMS.map((item) => (
             <Route
               key={item.path}

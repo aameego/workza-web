@@ -3,9 +3,7 @@ import type {
   RegularizationRequest,
   RegularizationValues,
 } from "../../services/regularizationService";
-import { getLeaveTypeLabel } from "../leave/leaveViewModel";
-
-export type RegTab = "all" | "pending" | "approved" | "direct" | "config";
+import { formatLeaveDate, formatLeaveDateTime, getLeaveTypeLabel } from "../leave/leaveViewModel";
 
 /** "08 Sep 2026" in org time (Figma table date style). */
 export const formatRegDate = (value?: string | null): string => {
@@ -61,9 +59,9 @@ export const regEmployeeLabel = (row: RegularizationRequest): string => {
 export const regKindLabel = (row: RegularizationRequest): string =>
   row.kind === "leave" ? "Leave" : "Attendance";
 
-/** The day the correction is about. */
+/** The day the correction is about, "28/09/26" (Figma Type/Date column). */
 export const regDate = (row: RegularizationRequest): string =>
-  formatRegDate(row.kind === "leave" ? row.requested?.startDate : row.requested?.date);
+  formatLeaveDate(row.kind === "leave" ? row.requested?.startDate : row.requested?.date);
 
 const attendanceText = (v: RegularizationValues | null | undefined): string[] => {
   if (!v) return ["No record · — / —"];
@@ -87,25 +85,26 @@ export const requestedLines = (row: RegularizationRequest): string[] => {
   return v?.leaveType ? [`${getLeaveTypeLabel(v.leaveType)} correction`] : ["Leave correction"];
 };
 
-export const reviewerText = (row: RegularizationRequest): string => {
-  if (row.status === "Pending") return "Awaiting review";
-  const name = row.approverId?.name || "—";
-  return row.decidedAt ? `${name} · ${formatRegDate(row.decidedAt)}` : name;
-};
+/** "Approved By" cell: approver name over the decision time ("-" while pending). */
+export const reviewer = (row: RegularizationRequest): { name: string; at: string } =>
+  row.status === "Pending" || !row.approverId?.name
+    ? { name: "-", at: "" }
+    : { name: row.approverId.name, at: row.decidedAt ? formatLeaveDateTime(row.decidedAt) : "" };
 
-export const isApprovedThisMonth = (row: RegularizationRequest, now = new Date()): boolean => {
-  if (row.status !== "Approved" || !row.decidedAt) return false;
-  const d = new Date(row.decidedAt);
-  return d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth();
+/** Submitted in the given month (1–12), local time. */
+export const isInMonth = (row: RegularizationRequest, year: number, month: number): boolean => {
+  const d = row.createdAt ? new Date(row.createdAt) : null;
+  return Boolean(d) && d!.getFullYear() === year && d!.getMonth() + 1 === month;
 };
 
 export const filterRegRequests = (
   rows: RegularizationRequest[],
-  { kind, search }: { kind: string; search: string },
+  { kind = "", status = "", search = "" }: { kind?: string; status?: string; search?: string },
 ): RegularizationRequest[] => {
   const q = search.trim().toLowerCase();
   return rows.filter((row) => {
     if (kind && row.kind !== kind) return false;
+    if (status && row.status !== status) return false;
     if (!q) return true;
     const { name, code } = regEmployee(row);
     return name.toLowerCase().includes(q) || code.toLowerCase().includes(q);
@@ -162,3 +161,29 @@ export const configFromDraft = (draft: ConfigDraft): RegularizationConfig => {
 /** "2 / mo · 30d window" chip on each config card. */
 export const limitSummary = (limit: string, windowDays: string): string =>
   `${limit.trim() ? `${limit} / mo` : "Unlimited"} · ${windowDays.trim() ? `${windowDays}d window` : "No window"}`;
+
+const pad = (n: number) => String(n).padStart(2, "0");
+
+/**
+ * Month-level edit targets: past days of the month that are not a holiday or
+ * week-off (day-number keys, as /attendance/month returns them).
+ */
+export const monthWorkingDates = (
+  year: number,
+  month: number,
+  data: { holidays?: Record<string, unknown>; weekOffs?: Record<string, unknown> } | undefined,
+  today = new Date(),
+): string[] => {
+  const todayStart = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+  const out: string[] = [];
+  for (let d = 1; d <= new Date(year, month, 0).getDate(); d += 1) {
+    if (new Date(year, month - 1, d) >= todayStart) break;
+    if (data?.holidays?.[String(d)] || data?.weekOffs?.[String(d)]) continue;
+    out.push(`${year}-${pad(month)}-${pad(d)}`);
+  }
+  return out;
+};
+
+/** "8h 00m" between two "HH:mm" times, or "" when missing / reversed. */
+export const paidHours = (checkIn: string, checkOut: string): string =>
+  totalWorked(checkIn, checkOut).replace(/^Total /, "");

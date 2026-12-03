@@ -3,7 +3,9 @@ import type { RegularizationRequest } from "../../services/regularizationService
 import {
   configFromDraft,
   filterRegRequests,
-  isApprovedThisMonth,
+  isInMonth,
+  monthWorkingDates,
+  paidHours,
   recordedLines,
   requestedLines,
   totalWorked,
@@ -38,14 +40,22 @@ describe("regularization view model", () => {
   it("filters by kind and name or code", () => {
     const rows = [row({}), row({ _id: "2", kind: "leave", employeeId: { name: "Riya", employeeCode: "EMP-18" } })];
     expect(filterRegRequests(rows, { kind: "leave", search: "" })).toHaveLength(1);
-    expect(filterRegRequests(rows, { kind: "", search: "na-0002" })).toHaveLength(1);
+    expect(filterRegRequests(rows, { search: "na-0002" })).toHaveLength(1);
+    expect(filterRegRequests(rows, { status: "Approved" })).toHaveLength(0);
   });
 
-  it("counts approvals decided this month only", () => {
-    const now = new Date(2026, 10, 20);
-    expect(isApprovedThisMonth(row({ status: "Approved", decidedAt: new Date(2026, 10, 2).toISOString() }), now)).toBe(true);
-    expect(isApprovedThisMonth(row({ status: "Approved", decidedAt: new Date(2026, 9, 30).toISOString() }), now)).toBe(false);
+  it("lists past working days of a month for month-level edits", () => {
+    const days = monthWorkingDates(2026, 9, { weekOffs: { "6": { dayName: "Sunday" } }, holidays: { "2": {} } }, new Date(2026, 8, 8));
+    expect(days).toEqual(["2026-09-01", "2026-09-03", "2026-09-04", "2026-09-05", "2026-09-07"]);
+    expect(paidHours("09:00", "17:30")).toBe("8h 30m");
   });
+
+  it("matches requests submitted in the picked month", () => {
+    const r = row({ createdAt: new Date(2026, 8, 30, 23).toISOString() });
+    expect(isInMonth(r, 2026, 9)).toBe(true);
+    expect(isInMonth(r, 2026, 10)).toBe(false);
+  });
+
 
   it("validates config like the backend", () => {
     const now = new Date(2026, 10, 1); // November: 30 days
