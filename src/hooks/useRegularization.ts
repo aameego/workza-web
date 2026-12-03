@@ -1,11 +1,13 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
+  createRegularizationRequest,
   decideRegularization,
   getRegularizationConfig,
   getRegularizationDashboard,
   getRegularizationRequests,
   updateRegularizationConfig,
   type RegularizationConfig,
+  type RegularizationScope,
   type RegularizationStatus,
 } from "../services/regularizationService";
 
@@ -15,11 +17,10 @@ export function useRegularizationDashboard() {
   return useQuery({ queryKey: [KEY, "dashboard"], queryFn: getRegularizationDashboard });
 }
 
-export function useRegularizationRequests(status?: RegularizationStatus, enabled = true) {
+export function useRegularizationRequests(scope: RegularizationScope, status?: RegularizationStatus) {
   return useQuery({
-    queryKey: [KEY, "requests", status || "all"],
-    queryFn: () => getRegularizationRequests({ status }),
-    enabled,
+    queryKey: [KEY, "requests", scope, status || "all"],
+    queryFn: () => getRegularizationRequests({ scope, status }),
   });
 }
 
@@ -36,6 +37,11 @@ export function useDecideRegularization() {
       decideRegularization(v.id, v.decision, v.comment),
     onSuccess: invalidate,
   });
+}
+
+export function useCreateRegularization() {
+  const invalidate = useInvalidateRegularization();
+  return useMutation({ mutationFn: createRegularizationRequest, onSuccess: invalidate });
 }
 
 export function useRegularizationConfig(enabled = true) {

@@ -1,28 +1,37 @@
 import { useState, type ReactNode } from "react";
+import { Check, Eye, Search, X } from "lucide-react";
 import {
   Badge,
   Button,
   ConfirmDialog,
   Field,
-  Input,
+  FilterSelect,
   Modal,
-  Select,
+  MonthSelect,
+  Pagination,
+  TabSwitcher,
   TextArea,
+  cn,
   showSuccessToast,
   type BadgeStatus,
 } from "../../design-system";
 import { ApiError } from "../../lib/apiClient";
 import { useDecideRegularization, useRegularizationRequests } from "../../hooks/useRegularization";
-import type { RegularizationRequest, RegularizationStatus } from "../../services/regularizationService";
+import type {
+  RegularizationRequest,
+  RegularizationScope,
+  RegularizationStatus,
+} from "../../services/regularizationService";
 import {
   filterRegRequests,
-  isApprovedThisMonth,
+  isInMonth,
   recordedLines,
   regDate,
+  regEmployee,
   regEmployeeLabel,
   regKindLabel,
   requestedLines,
-  reviewerText,
+  reviewer,
 } from "./regularizationViewModel";
 
 const PAGE_SIZE = 10;
@@ -34,30 +43,22 @@ const STATUS_BADGE: Record<RegularizationStatus, BadgeStatus> = {
   Cancelled: "neutral",
 };
 
-const COPY: Record<"all" | "pending" | "approved", { title: string; sub: (month: string) => string }> = {
-  all: { title: "All requests", sub: () => "Review organization attendance and leave correction requests." },
-  pending: {
-    title: "Pending approvals",
-    sub: () => "Review the recorded value and requested correction before deciding.",
-  },
-  approved: {
-    title: "Approved this month",
-    sub: (month) => `Approved attendance and leave corrections for ${month}.`,
-  },
-};
+const STATUS_TABS = [
+  { value: "", label: "All Requests" },
+  { value: "Pending", label: "Pending" },
+  { value: "Approved", label: "Approved" },
+  { value: "Rejected", label: "Rejected" },
+] as const;
 
-/** Figma content card (288:158024 parent): white, #dde3eb border, 8 radius. */
-export function RegPanel({ title, sub, children }: { title: string; sub: string; children: ReactNode }) {
-  return (
-    <section className="flex flex-col gap-4 rounded-[8px] border border-[#dde3eb] bg-white p-5 max-md:p-4">
-      <div className="flex flex-col gap-2">
-        <h2 className="m-0 text-lg leading-[27px] font-semibold text-wz-heading">{title}</h2>
-        <p className="m-0 text-[13px] leading-5 text-wz-text-secondary">{sub}</p>
-      </div>
-      {children}
-    </section>
-  );
-}
+const KIND_TABS = [
+  { value: "", label: "All" },
+  { value: "leave", label: "Leave" },
+  { value: "attendance", label: "Attendance" },
+] as const;
+
+/** Mobile: one scrolling row of folder tabs (same as the leave module). */
+const SCROLL_TABS =
+  "self-start max-md:max-w-full max-md:flex-nowrap max-md:self-stretch max-md:overflow-x-auto max-md:[&>*]:shrink-0 max-md:[&>*]:whitespace-nowrap";
 
 const Lines = ({ lines }: { lines: string[] }) => (
   <>
@@ -69,209 +70,278 @@ const Lines = ({ lines }: { lines: string[] }) => (
   </>
 );
 
+const Muted = ({ children }: { children: ReactNode }) => (
+  <span className="mt-0.5 block text-[10px] text-wz-text-muted">{children}</span>
+);
+
 type Decision = { row: RegularizationRequest; decision: "approve" | "reject" };
 
-export function RegularizationRequests({ tab, canApprove }: { tab: "all" | "pending" | "approved"; canApprove: boolean }) {
+/**
+ * Figma Regularization lists (Admin 359:59065, Employee 359:59119, Manager team
+ * 359:59163; mobile 359:60818): status tabs + month, filters, kind tabs, table.
+ * `mine` hides the Employee column, search and approve / reject.
+ */
+export function RegularizationRequests({
+  scope,
+  canApprove,
+  action,
+}: {
+  scope: RegularizationScope;
+  canApprove: boolean;
+  action?: { label: string; onClick: () => void };
+}) {
+  const now = new Date();
+  const [ym, setYm] = useState({ year: now.getFullYear(), month: now.getMonth() + 1 });
+  const [status, setStatus] = useState("");
   const [kind, setKind] = useState("");
-  const [statusFilter, setStatusFilter] = useState<"" | RegularizationStatus>("");
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
   const [deciding, setDeciding] = useState<Decision | null>(null);
   const [viewing, setViewing] = useState<RegularizationRequest | null>(null);
+  const query = useRegularizationRequests(scope);
 
-  const fixedStatus: RegularizationStatus | undefined =
-    tab === "pending" ? "Pending" : tab === "approved" ? "Approved" : undefined;
-  const status = fixedStatus || statusFilter || undefined;
-  const query = useRegularizationRequests(status);
+  const showEmployee = scope !== "mine";
+  const decidable = (row: RegularizationRequest) => showEmployee && canApprove && row.status === "Pending";
+  const showActions = showEmployee && canApprove;
 
-  const rows = filterRegRequests(query.data || [], { kind, search }).filter(
-    (r) => tab !== "approved" || isApprovedThisMonth(r),
-  );
+  // Tab counts follow the other filters, so each tab shows what clicking it would list.
+  const inMonth = filterRegRequests(query.data || [], { search }).filter((r) => isInMonth(r, ym.year, ym.month));
+  const byKind = filterRegRequests(inMonth, { kind });
+  const rows = filterRegRequests(byKind, { status });
+  const kindBase = filterRegRequests(inMonth, { status });
+
   const pages = Math.max(Math.ceil(rows.length / PAGE_SIZE), 1);
   const pageSafe = Math.min(page, pages);
   const pageRows = rows.slice((pageSafe - 1) * PAGE_SIZE, pageSafe * PAGE_SIZE);
   const from = rows.length ? (pageSafe - 1) * PAGE_SIZE + 1 : 0;
   const summary = `Showing ${from}–${Math.min(pageSafe * PAGE_SIZE, rows.length)} of ${rows.length} requests`;
-  const month = new Date().toLocaleDateString("en-GB", { month: "long", year: "numeric" });
-  const resetPage = () => setPage(1);
 
-  const actions = (row: RegularizationRequest, mobile = false) =>
-    row.status === "Pending" && canApprove ? (
-      <div className={mobile ? "grid grid-cols-2 gap-3" : "flex flex-col gap-2"}>
-        {/* Figma: Approve primary, Reject #fff0f0 with red label (Reject first on mobile) */}
-        <Button size="lg" className={mobile ? "order-2" : "w-[120px]"} onClick={() => setDeciding({ row, decision: "approve" })}>
-          Approve
-        </Button>
-        <Button
-          size="lg"
-          variant="secondary"
-          className={mobile ? "order-1 bg-[#fff0f0] text-[#c22126]" : "w-[120px] bg-[#fff0f0] text-[#c22126]"}
-          onClick={() => setDeciding({ row, decision: "reject" })}
-        >
-          Reject
-        </Button>
-      </div>
-    ) : (
-      <Button size="lg" variant="secondary" className={mobile ? "w-full" : "w-[120px] px-2"} onClick={() => setViewing(row)}>
-        View details
-      </Button>
-    );
+  const pick = (set: (v: string) => void) => (v: string) => {
+    set(v);
+    setPage(1);
+  };
+  const shiftMonth = (delta: number) => {
+    const d = new Date(ym.year, ym.month - 1 + delta, 1);
+    setYm({ year: d.getFullYear(), month: d.getMonth() + 1 });
+    setPage(1);
+  };
+
+  const iconBtn = "inline-flex cursor-pointer items-center justify-center rounded-wz-md border-0 bg-transparent px-1 py-1.5";
+  const decideButtons = (row: RegularizationRequest) =>
+    decidable(row) ? (
+      <>
+        <button type="button" className={cn(iconBtn, "text-[#12b76a]")} aria-label="Approve" onClick={() => setDeciding({ row, decision: "approve" })}>
+          <Check size={12} />
+        </button>
+        <button type="button" className={cn(iconBtn, "text-[#d92d20]")} aria-label="Reject" onClick={() => setDeciding({ row, decision: "reject" })}>
+          <X size={12} />
+        </button>
+      </>
+    ) : null;
+
+  const empty = query.isLoading ? "Loading requests…" : query.isError ? "Could not load requests." : "No requests found.";
+
+  const headers = [
+    ...(showEmployee ? ["Employee"] : []),
+    "Type/ Date",
+    "Recorded",
+    "Requested Correction",
+    "Reason",
+    "Approved By\n(RM/HR/Admin)",
+    "Approver Note",
+    "Request Status",
+    ...(showActions ? ["Actions"] : []),
+  ];
 
   return (
-    <RegPanel title={COPY[tab].title} sub={COPY[tab].sub(month)}>
-      {/* Figma Request filters: type, status (fixed on the pending/approved tabs), search */}
-      <div className="grid grid-cols-[1fr_1fr_2fr] gap-4 max-md:grid-cols-1">
-        <Field label="Request type" htmlFor="reg-filter-type">
-          <Select id="reg-filter-type"
-            value={kind}
-            onChange={(e) => {
-              setKind(e.target.value);
-              resetPage();
-            }}
-          >
-            <option value="">All types</option>
+    <div className="flex flex-col gap-5 max-md:gap-4">
+      {/* Status tabs left, month right */}
+      <div className="flex items-end justify-between gap-4 max-md:flex-col-reverse max-md:items-stretch">
+        <TabSwitcher
+          aria-label="Request status"
+          value={status}
+          onChange={pick(setStatus)}
+          className={SCROLL_TABS}
+          items={STATUS_TABS.map((t) => ({
+            value: t.value,
+            label: t.label,
+            count: filterRegRequests(byKind, { status: t.value }).length,
+          }))}
+        />
+        <MonthSelect aria-label="Select month" year={ym.year} month={ym.month} onShift={shiftMonth} className="max-md:self-end" />
+      </div>
+
+      {/* Filter toolbar: search (org/team), type, status; action button right */}
+      <div className="flex items-center justify-between gap-4 max-md:flex-col max-md:items-start max-md:gap-3">
+        <div className="flex min-w-0 flex-wrap items-center gap-4 max-md:w-full max-md:gap-3">
+          {showEmployee ? (
+            <label className="relative block h-10 w-[300px] max-w-full shrink-0 max-md:w-full">
+              <Search size={16} className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-[#6c757d]" aria-hidden />
+              <input
+                type="search"
+                className="box-border h-10 w-full rounded-lg border border-[#dee2e6] bg-white py-0 pr-3 pl-9 text-[13px] text-[#0a1f4a] outline-none placeholder:text-[#6c757d] focus:border-[#1f5da3]"
+                placeholder="Search by employees name or code..."
+                value={search}
+                onChange={(e) => pick(setSearch)(e.target.value)}
+                aria-label="Search requests"
+              />
+            </label>
+          ) : null}
+          <FilterSelect aria-label="Request type" value={kind} onChange={(e) => pick(setKind)(e.target.value)}>
+            <option value="">Request Type</option>
             <option value="attendance">Attendance</option>
             <option value="leave">Leave</option>
-          </Select>
-        </Field>
-        <Field label="Request status" htmlFor="reg-filter-status">
-          <Select id="reg-filter-status"
-            value={fixedStatus || statusFilter}
-            disabled={Boolean(fixedStatus)}
-            onChange={(e) => {
-              setStatusFilter(e.target.value as RegularizationStatus | "");
-              resetPage();
-            }}
-          >
-            <option value="">All statuses</option>
+          </FilterSelect>
+          <FilterSelect aria-label="Request status" value={status} onChange={(e) => pick(setStatus)(e.target.value)}>
+            <option value="">Request Status</option>
             {(Object.keys(STATUS_BADGE) as RegularizationStatus[]).map((s) => (
               <option key={s} value={s}>
                 {s}
               </option>
             ))}
-          </Select>
-        </Field>
-        <Field label="Search" htmlFor="reg-filter-search">
-          <Input id="reg-filter-search"
-            type="search"
-            placeholder="Employee name or code"
-            value={search}
-            onChange={(e) => {
-              setSearch(e.target.value);
-              resetPage();
-            }}
-          />
-        </Field>
+          </FilterSelect>
+        </div>
+        {action ? (
+          <Button size="toolbar" className="shrink-0" onClick={action.onClick}>
+            {action.label}
+          </Button>
+        ) : null}
       </div>
 
-      <div className="overflow-hidden rounded-[6px] border border-[#dde3eb]">
-        {query.isLoading ? (
-          <p className="m-0 px-4 py-10 text-center text-sm text-wz-text-secondary">Loading requests…</p>
-        ) : query.isError ? (
-          <p className="m-0 px-4 py-10 text-center text-sm text-wz-error">Could not load requests.</p>
-        ) : pageRows.length === 0 ? (
-          <p className="m-0 px-4 py-10 text-center text-sm text-wz-text-secondary">No requests found.</p>
-        ) : (
-          <>
-            {/* Web table (Figma 288:158024): 11px text, 10px cell padding, #f8f9fa header */}
-            <div className="overflow-x-auto max-md:hidden">
-              <table className="w-full min-w-[1000px] table-fixed border-collapse text-[11px] leading-[17px] text-wz-heading">
-                <thead className="bg-wz-neutral-50">
-                  <tr>
-                    {[
-                      ["Employee", "w-[155px]"],
-                      ["Type / Date", "w-[125px]"],
-                      ["Recorded", "w-[135px]"],
-                      ["Requested correction", "w-[165px]"],
-                      ["Reason / Reviewer note", ""],
-                      ["Status", "w-[90px]"],
-                      ["Reviewer", "w-[130px]"],
-                      ["Actions", "w-[140px]"],
-                    ].map(([label, width]) => (
-                      <th key={label} className={`p-2.5 text-left align-top font-semibold ${width}`}>
-                        {label}
-                      </th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {pageRows.map((row) => (
-                    <tr key={row._id} className="border-t border-[#dde3eb] align-top">
-                      <td className="p-2.5 font-semibold break-words">{regEmployeeLabel(row)}</td>
-                      <td className="p-2.5">
-                        <Lines lines={[regKindLabel(row), regDate(row)]} />
+      <TabSwitcher
+        aria-label="Request type"
+        value={kind}
+        onChange={pick(setKind)}
+        className={SCROLL_TABS}
+        items={KIND_TABS.map((t) => ({
+          value: t.value,
+          label: t.label,
+          count: filterRegRequests(kindBase, { kind: t.value }).length,
+        }))}
+      />
+
+      {/* Web table: 54px header, 12px navy, simple Previous / Next footer */}
+      <div className="overflow-hidden rounded-wz-xl border border-wz-border bg-white max-md:hidden">
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[960px] border-collapse text-left text-xs leading-[normal] text-wz-heading">
+            <thead>
+              <tr>
+                {headers.map((h) => (
+                  <th key={h} className="h-[54px] border-b border-[#e9ecef] bg-[#f8f9fa] px-3 py-3 align-middle font-semibold whitespace-pre-line">
+                    {h}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {pageRows.length === 0 ? (
+                <tr>
+                  <td colSpan={headers.length} className={cn("px-4 py-10 text-center", query.isError ? "text-wz-error" : "text-wz-text-muted")}>
+                    {empty}
+                  </td>
+                </tr>
+              ) : (
+                pageRows.map((row) => {
+                  const emp = regEmployee(row);
+                  const by = reviewer(row);
+                  return (
+                    <tr key={row._id} className="border-b border-[#e9ecef] last:border-b-0">
+                      {showEmployee ? (
+                        <td className="px-3 py-3 align-middle break-words">
+                          {emp.name}
+                          {emp.code ? <Muted>{emp.code}</Muted> : null}
+                        </td>
+                      ) : null}
+                      <td className="px-3 py-3 align-middle">
+                        {regKindLabel(row)}
+                        <Muted>{regDate(row)}</Muted>
                       </td>
-                      <td className="p-2.5 break-words">
+                      <td className="px-3 py-3 align-middle break-words">
                         <Lines lines={recordedLines(row)} />
                       </td>
-                      <td className="p-2.5 break-words">
+                      <td className="px-3 py-3 align-middle break-words">
                         <Lines lines={requestedLines(row)} />
                       </td>
-                      <td className="p-2.5 break-words">
-                        <Lines lines={[row.reason || "—", ...(row.approverComment ? [`Note: ${row.approverComment}`] : [])]} />
+                      <td className="max-w-[180px] px-3 py-3 align-middle break-words">{row.reason || "-"}</td>
+                      <td className="px-3 py-3 align-middle">
+                        {by.name}
+                        {by.at ? <Muted>{by.at}</Muted> : null}
                       </td>
-                      <td className="p-2.5">
+                      <td className="max-w-[160px] px-3 py-3 align-middle break-words">{row.approverComment || "-"}</td>
+                      <td className="px-3 py-3 align-middle">
                         <Badge status={STATUS_BADGE[row.status]}>{row.status}</Badge>
                       </td>
-                      <td className="p-2.5 break-words">{reviewerText(row)}</td>
-                      <td className="p-2.5">{actions(row)}</td>
+                      {showActions ? (
+                        <td className="px-3 py-3 align-middle">
+                          <div className="flex items-center gap-1">{decideButtons(row)}</div>
+                        </td>
+                      ) : null}
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-
-            {/* Mobile table (Figma 288:158861): three columns, then recorded/reason and actions */}
-            <div className="md:hidden">
-              <div className="grid grid-cols-[96fr_107fr_87fr] gap-3 bg-[#ebf0f6] px-3 py-2.5 text-[11px] leading-[17px] font-semibold text-wz-heading">
-                <span>Employee / Date</span>
-                <span>Correction</span>
-                <span>Status</span>
-              </div>
-              {pageRows.map((row) => (
-                <div key={row._id} className="flex flex-col gap-3 border-t border-[#dde3eb] p-3 text-[11px] leading-[17px] text-wz-heading">
-                  <div className="grid grid-cols-[96fr_107fr_87fr] gap-3">
-                    <div className="min-w-0 break-words">
-                      <span className="block font-semibold">{regEmployeeLabel(row)}</span>
-                      <span className="mt-1 block text-wz-text-secondary">{regDate(row)}</span>
-                    </div>
-                    <div className="min-w-0 break-words">
-                      <span className="block font-semibold">{regKindLabel(row)}</span>
-                      <Lines lines={requestedLines(row)} />
-                    </div>
-                    <div className="flex min-w-0 flex-col items-start gap-1">
-                      <Badge status={STATUS_BADGE[row.status]}>{row.status}</Badge>
-                      <span className="text-[10px] leading-[15px] text-wz-text-secondary">{reviewerText(row)}</span>
-                    </div>
-                  </div>
-                  <div className="break-words">
-                    <span className="block">Recorded: {recordedLines(row).join(" · ")}</span>
-                    <span className="block">Reason: {row.reason || "—"}</span>
-                  </div>
-                  {actions(row, true)}
-                </div>
-              ))}
-            </div>
-          </>
-        )}
+                  );
+                })
+              )}
+            </tbody>
+          </table>
+        </div>
+        {rows.length > 0 ? (
+          <Pagination variant="simple" page={pageSafe} pages={pages} onPageChange={setPage} summary={summary} />
+        ) : null}
       </div>
 
-      {/* Figma pagination: summary, then outlined Previous / Next */}
-      <div className="flex flex-col gap-3">
-        <p className="m-0 text-[11px] leading-[17px] text-wz-text-secondary">{summary}</p>
-        <div className="flex gap-3 max-md:grid max-md:grid-cols-2">
-          <Button variant="secondary" className="min-w-[110px]" disabled={pageSafe <= 1} onClick={() => setPage(pageSafe - 1)}>
-            Previous
-          </Button>
-          <Button variant="secondary" className="min-w-[110px]" disabled={pageSafe >= pages} onClick={() => setPage(pageSafe + 1)}>
-            Next
-          </Button>
+      {/* Mobile table (Figma 359:60818): short columns, eye opens View Details */}
+      <div className="overflow-hidden rounded-wz-xl border border-wz-border bg-white md:hidden">
+        <div className="flex items-center gap-2 border-b border-[#e9ecef] bg-wz-neutral-50 px-4 py-3 text-[10px] leading-[normal] font-semibold text-wz-heading">
+          {[...(showEmployee ? ["Employee"] : []), "Type/ Date", "Recorded", "Request\nStatus"].map((h) => (
+            <span key={h} className="min-w-0 flex-1 whitespace-pre-line">
+              {h}
+            </span>
+          ))}
+          <span className="w-[72px] shrink-0 text-center">Actions</span>
         </div>
+        {pageRows.length === 0 ? (
+          <p className={cn("m-0 px-4 py-8 text-center text-xs", query.isError ? "text-wz-error" : "text-wz-text-muted")}>{empty}</p>
+        ) : (
+          pageRows.map((row) => {
+            const emp = regEmployee(row);
+            return (
+              <div key={row._id} className="flex items-center gap-2 border-b border-[#e9ecef] px-4 py-3.5 text-[10px] leading-[normal] text-wz-heading last:border-b-0">
+                {showEmployee ? (
+                  <div className="min-w-0 flex-1 break-words">
+                    {emp.name}
+                    {emp.code ? <Muted>{emp.code}</Muted> : null}
+                  </div>
+                ) : null}
+                <div className="min-w-0 flex-1">
+                  {regKindLabel(row)}
+                  <Muted>{regDate(row)}</Muted>
+                </div>
+                <div className="min-w-0 flex-1 break-words">{recordedLines(row)[0]?.split(" · ")[0]}</div>
+                <div className="min-w-0 flex-1">
+                  <Badge status={STATUS_BADGE[row.status]}>{row.status}</Badge>
+                </div>
+                <div className="flex w-[72px] shrink-0 items-center justify-center">
+                  <button type="button" className={cn(iconBtn, "text-wz-heading")} aria-label="View details" onClick={() => setViewing(row)}>
+                    <Eye size={12} />
+                  </button>
+                  {decideButtons(row)}
+                </div>
+              </div>
+            );
+          })
+        )}
+        {rows.length > 0 ? (
+          <Pagination variant="compact" page={pageSafe} pages={pages} onPageChange={setPage} summary={summary} />
+        ) : null}
       </div>
 
       {deciding ? <DecisionDialog key={deciding.row._id + deciding.decision} {...deciding} onClose={() => setDeciding(null)} /> : null}
-      <RequestDetailsModal row={viewing} onClose={() => setViewing(null)} />
-    </RegPanel>
+      <RequestDetailsSheet
+        row={viewing}
+        showEmployee={showEmployee}
+        actions={viewing ? decideButtons(viewing) : null}
+        onClose={() => setViewing(null)}
+      />
+    </div>
   );
 }
 
@@ -308,7 +378,8 @@ function DecisionDialog({ row, decision, onClose }: Decision & { onClose: () => 
       onClose={onClose}
     >
       <Field label={reject ? "Rejection comment" : "Comment (optional)"} required={reject} error={error || undefined} htmlFor="reg-decision-comment">
-        <TextArea id="reg-decision-comment"
+        <TextArea
+          id="reg-decision-comment"
           rows={3}
           maxLength={500}
           value={comment}
@@ -323,28 +394,42 @@ function DecisionDialog({ row, decision, onClose }: Decision & { onClose: () => 
   );
 }
 
-function RequestDetailsModal({ row, onClose }: { row: RegularizationRequest | null; onClose: () => void }) {
+/** Figma "View Details" sheet (359:51710): label / value rows, then the row actions. */
+function RequestDetailsSheet({
+  row,
+  showEmployee,
+  actions,
+  onClose,
+}: {
+  row: RegularizationRequest | null;
+  showEmployee: boolean;
+  actions: ReactNode;
+  onClose: () => void;
+}) {
   if (!row) return null;
+  const by = reviewer(row);
   const items: [string, ReactNode][] = [
-    ["Employee", regEmployeeLabel(row)],
-    ["Type / Date", `${regKindLabel(row)} · ${regDate(row)}`],
+    ...(showEmployee ? ([["Employee", regEmployeeLabel(row)]] as [string, ReactNode][]) : []),
+    ["Type/ Date", `${regKindLabel(row)} · ${regDate(row)}`],
     ["Recorded", recordedLines(row).join(" · ")],
-    ["Requested correction", requestedLines(row).join(" · ")],
-    ["Reason", row.reason || "—"],
+    ["Requested Correction", requestedLines(row).join(" · ")],
+    ["Reason", row.reason || "-"],
+    ["Approved By (RM/HR/Admin)", by.at ? `${by.name} · ${by.at}` : by.name],
+    ["Approver Note", row.approverComment || "-"],
     ["Status", <Badge key="s" status={STATUS_BADGE[row.status]}>{row.status}</Badge>],
-    ["Reviewer", reviewerText(row)],
-    ["Reviewer note", row.approverComment || "—"],
   ];
   return (
-    <Modal open title="Request details" onClose={onClose}>
-      <dl className="m-0 grid grid-cols-2 gap-x-6 gap-y-4 max-md:grid-cols-1">
-        {items.map(([label, value]) => (
-          <div key={label} className="flex min-w-0 flex-col gap-1">
-            <dt className="text-[11px] leading-4 font-semibold tracking-[0.4px] text-wz-text-muted uppercase">{label}</dt>
-            <dd className="m-0 text-sm leading-5 break-words text-wz-heading">{value}</dd>
-          </div>
-        ))}
-      </dl>
+    <Modal open title="View Details" onClose={onClose}>
+      <div className="flex flex-col gap-3 pt-0.5">
+        {[...items, ...(actions ? ([["Actions", <div key="a" className="flex items-center gap-2">{actions}</div>]] as [string, ReactNode][]) : [])].map(
+          ([label, value]) => (
+            <div key={label} className="flex items-start gap-3">
+              <span className="w-[110px] shrink-0 text-[11px] leading-[15px] font-semibold text-[#495057]">{label}</span>
+              <span className="min-w-0 flex-1 text-xs leading-[15px] break-words text-wz-heading">{value}</span>
+            </div>
+          ),
+        )}
+      </div>
     </Modal>
   );
 }
