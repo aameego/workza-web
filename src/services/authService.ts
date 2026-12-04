@@ -72,6 +72,8 @@ export type UpdatePasswordPayload = {
   newPassword: string;
   confirmPassword: string;
   vendorCode: string;
+  /** The emailed code verified in the previous step; the API requires it. */
+  otp: string;
 };
 
 export const updatePassword = async (payload: UpdatePasswordPayload) =>
