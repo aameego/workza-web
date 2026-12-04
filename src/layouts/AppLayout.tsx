@@ -12,6 +12,7 @@ import {
   ChevronDown,
   LogOut,
   Menu,
+  UsersRound,
 } from "lucide-react";
 import { Link } from "react-router-dom";
 import {
@@ -29,6 +30,7 @@ import {
   roleLabelFor,
 } from "./sessionUser";
 import { api } from "../lib/apiClient";
+import { useUnreadCount } from "../hooks/useNotifications";
 import { clearAuthData, updateStoredUser } from "../lib/authStorage";
 import { toVendorSlug } from "../lib/vendorPath";
 import workzaLogo from "../assets/landing/workza-logo.png";
@@ -138,6 +140,9 @@ export default function AppLayout() {
     };
   }, []);
 
+  const unread = useUnreadCount().data ?? 0;
+  const bellLabel = unread ? `Notifications, ${unread} unread` : "Notifications";
+
   const goTo = (path: string) => {
     navigate(`/${vendorCode}${path}`);
     if (isMobile) setMobileNavOpen(false);
@@ -150,18 +155,37 @@ export default function AppLayout() {
 
   const profileMenu = (
                 <div
-                  className="absolute right-0 top-[calc(100%+8px)] z-30 min-w-[180px] rounded-wz-xl border border-wz-border bg-white p-1.5 shadow-[0_12px_30px_rgba(24,24,24,0.12)]"
+                  className="absolute right-0 top-[calc(100%+8px)] z-30 min-w-[220px] max-w-[280px] rounded-wz-xl border border-wz-border bg-white p-1.5 shadow-[0_12px_30px_rgba(24,24,24,0.12)]"
                   role="menu"
                 >
+                  {/* Figma Pattern/Profile Menu (359:48685): identity, My Profile, Sign Out */}
+                  <div className="flex items-center gap-2.5 border-b border-wz-border px-3 py-2.5">
+                    <Avatar initials={initials} src={user?.photoDisplayUrl || undefined} size="md" />
+                    <div className="min-w-0">
+                      <p className="m-0 truncate text-sm font-semibold text-wz-heading">{displayName}</p>
+                      {user?.email ? <p className="m-0 truncate text-xs text-wz-text-muted">{user.email}</p> : null}
+                    </div>
+                  </div>
                   <button
                     type="button"
                     role="menuitem"
-                    className="w-full cursor-pointer rounded-wz-md border-0 bg-transparent px-3 py-2.5 text-left text-sm font-medium text-wz-text hover:bg-wz-neutral-100"
+                    className="w-full cursor-pointer rounded-wz-md border-0 border-b border-wz-border bg-transparent px-3 py-2.5 text-left text-sm font-semibold text-wz-heading hover:bg-wz-neutral-100"
+                    onClick={() => goTo("/profile")}
+                  >
+                    <span className="inline-flex items-center gap-2.5">
+                      <UsersRound size={18} />
+                      My Profile
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className="w-full cursor-pointer rounded-wz-md border-0 bg-transparent px-3 py-2.5 text-left text-sm font-semibold text-wz-error hover:bg-wz-neutral-100"
                     onClick={logout}
                   >
-                    <span className="inline-flex items-center gap-2">
-                      <LogOut size={16} />
-                      Logout
+                    <span className="inline-flex items-center gap-2.5">
+                      <LogOut size={18} />
+                      Sign Out
                     </span>
                   </button>
                 </div>
@@ -315,10 +339,12 @@ export default function AppLayout() {
             </h1>
             <button
               type="button"
-              className="inline-flex size-4 shrink-0 cursor-pointer items-center justify-center border-0 bg-transparent p-0 text-wz-heading"
-              aria-label="Notifications"
+              className="relative inline-flex size-4 shrink-0 cursor-pointer items-center justify-center border-0 bg-transparent p-0 text-wz-heading"
+              aria-label={bellLabel}
+              onClick={() => goTo("/notifications")}
             >
               <Bell size={16} strokeWidth={1.75} />
+              {unread ? <span className="absolute -top-0.5 -right-0.5 size-1.5 rounded-full bg-[#d92d20]" aria-hidden /> : null}
             </button>
             <div className="relative">
               <button
@@ -412,7 +438,7 @@ export default function AppLayout() {
           </div>
 
           <div className="flex items-center gap-wz-3">
-            <IconButton aria-label="Notifications" showDot>
+            <IconButton aria-label={bellLabel} showDot={unread > 0} onClick={() => goTo("/notifications")}>
               <Bell size={16} strokeWidth={1.75} />
             </IconButton>
 
