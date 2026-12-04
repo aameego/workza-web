@@ -19,6 +19,7 @@ import OrganizationPage from "./pages/settings/OrganizationPage";
 import RegularizationPage from "./pages/regularization/RegularizationPage";
 import MyProfilePage from "./pages/profile/MyProfilePage";
 import NotificationsPage from "./pages/notifications/NotificationsPage";
+import CorrectionReviewPage from "./pages/corrections/CorrectionReviewPage";
 import RegularizationEditPage from "./pages/regularization/RegularizationEditPage";
 import { RegularizationConfig } from "./pages/regularization/RegularizationConfig";
 
@@ -72,6 +73,7 @@ function App() {
           <Route path="leave/policy" element={<LeavePolicyPage />} />
           <Route path="profile" element={<MyProfilePage />} />
           <Route path="notifications" element={<NotificationsPage />} />
+          <Route path="profile-corrections" element={<CorrectionReviewPage />} />
           <Route path="regularization/edit" element={<RegularizationEditPage />} />
           <Route path="regularization/settings" element={<RegularizationConfig />} />
           {APP_NAV_ITEMS.map((item) => (
