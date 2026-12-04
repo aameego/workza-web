@@ -2,13 +2,8 @@ import { useState, type ReactNode } from "react";
 import type { UseQueryResult } from "@tanstack/react-query";
 import { Button, Modal, cn } from "../../design-system";
 import type { CorrectionRequest } from "../../services/profileService";
-import { fmtDate, orText } from "./profileViewModel";
+import { CORRECTION_STATUS as STATUS, fmtDate, orText } from "./profileViewModel";
 
-const STATUS: Record<CorrectionRequest["status"], { text: string; tone: string }> = {
-  Pending: { text: "Pending · HR review required", tone: "text-[#9c5c08]" },
-  Approved: { text: "Approved · Profile updated", tone: "text-[#12b76a]" },
-  Rejected: { text: "Rejected by HR", tone: "text-[#d92d20]" },
-};
 
 /** Figma 359:60766 (web) / 359:62432 (mobile): the employee's correction requests. */
 export default function ProfileCorrections({ query }: { query: UseQueryResult<CorrectionRequest[]> }) {
@@ -121,9 +116,10 @@ export default function ProfileCorrections({ query }: { query: UseQueryResult<Co
   );
 }
 
-function RequestDetails({ r, onClose }: { r: CorrectionRequest; onClose: () => void }) {
+export function RequestDetails({ r, onClose, footer }: { r: CorrectionRequest; onClose: () => void; footer?: ReactNode }) {
   const items: [string, ReactNode][] = [
     ["Request", r.code],
+    ...(r.employee ? ([["Employee", `${r.employee.name} · ${r.employee.employeeCode}`]] as [string, ReactNode][]) : []),
     ["Section", r.sectionLabel],
     ["Field", r.fieldLabel],
     ["Current value", orText(r.currentValue)],
@@ -144,7 +140,7 @@ function RequestDetails({ r, onClose }: { r: CorrectionRequest; onClose: () => v
     ...(r.reviewNote ? ([["HR note", r.reviewNote]] as [string, ReactNode][]) : []),
   ];
   return (
-    <Modal open title="Correction request" onClose={onClose}>
+    <Modal open title="Correction request" onClose={onClose} footer={footer}>
       <dl className="m-0 flex flex-col gap-3">
         {items.map(([label, value]) => (
           <div key={label} className="flex items-start gap-3">
