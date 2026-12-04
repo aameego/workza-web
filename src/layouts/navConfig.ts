@@ -88,6 +88,8 @@ export const PAGE_TITLES: Record<string, string> = {
   "/resignation": "Resignation",
   "/reports": "Reports",
   "/settings": "Settings",
+  "/profile": "My Profile",
+  "/notifications": "Notifications",
 };
 
 /** Strip vendor slug: `/acme/employees` → `/employees` */
