@@ -105,7 +105,7 @@ export default function ForgotPasswordPage() {
     try {
       await verifyOtp({
         emailOrPhone: emailOrPhone.trim(),
-        otp: otpString,
+        otp: otp.join(""),
         vendorCode: vendorCode.trim().toUpperCase(),
       });
       setStep("RESET");
@@ -137,6 +137,7 @@ export default function ForgotPasswordPage() {
         newPassword: passwordData.newPassword,
         confirmPassword: passwordData.confirmPassword,
         vendorCode: vendorCode.trim().toUpperCase(),
+        otp: otp.join(""),
       });
       navigate("/login", { replace: true });
     } catch (err: unknown) {
