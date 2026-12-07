@@ -9,6 +9,7 @@ import {
   Search,
   SquarePen,
   Upload,
+  UserPen,
 } from "lucide-react";
 import {
   Badge,
@@ -375,6 +376,15 @@ export default function EmployeesPage() {
             />
           </label>
           <div className="flex flex-wrap items-center gap-wz-4">
+            <Button
+              variant="secondary"
+              size="toolbar"
+              type="button"
+              onClick={() => navigate(`${base}/profile-corrections`)}
+            >
+              <UserPen className="size-4" aria-hidden />
+              Profile Corrections
+            </Button>
             <Button
               variant="secondary"
               size="toolbar"

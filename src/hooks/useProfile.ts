@@ -3,6 +3,9 @@ import { updateStoredUser } from "../lib/authStorage";
 import {
   changeMyPassword,
   createCorrection,
+  decideCorrection,
+  getCorrectionsForReview,
+  type CorrectionStatus,
   disableTwoFactor,
   enableTwoFactor,
   getMyCorrections,
@@ -39,6 +42,18 @@ function useProfileWrite<V>(fn: (v: V) => Promise<MyProfile>) {
 
 export const useUpdateMyProfile = () => useProfileWrite(updateMyProfile);
 export const useUploadProfilePhoto = () => useProfileWrite(uploadProfilePhoto);
+
+export function useCorrectionsForReview(status: CorrectionStatus) {
+  return useQuery({ queryKey: [KEY, "review", status], queryFn: () => getCorrectionsForReview(status) });
+}
+
+export function useDecideCorrection() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: decideCorrection,
+    onSuccess: () => void qc.invalidateQueries({ queryKey: [KEY, "review"] }),
+  });
+}
 
 export function useCreateCorrection() {
   const qc = useQueryClient();

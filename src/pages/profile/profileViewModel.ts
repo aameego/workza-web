@@ -149,3 +149,10 @@ export const validatePasswordChange = (f: { currentPassword: string; newPassword
 };
 
 export const apiMessage = (err: unknown, fallback: string) => (err instanceof ApiError ? err.message : fallback);
+
+/** Status line shown for a correction request (employee and HR views). */
+export const CORRECTION_STATUS: Record<"Pending" | "Approved" | "Rejected", { text: string; tone: string }> = {
+  Pending: { text: "Pending · HR review required", tone: "text-[#9c5c08]" },
+  Approved: { text: "Approved · Profile updated", tone: "text-[#12b76a]" },
+  Rejected: { text: "Rejected by HR", tone: "text-[#d92d20]" },
+};

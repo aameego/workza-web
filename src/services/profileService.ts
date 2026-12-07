@@ -87,6 +87,8 @@ export type CorrectionRequest = {
   reviewNote: string;
   reviewedAt: string | null;
   createdAt: string;
+  /** Only on the HR review list. */
+  employee?: { name: string; employeeCode: string };
 };
 
 export const getMyProfile = async () => (await api.get<{ data: MyProfile }>("/profile")).data;
@@ -102,6 +104,15 @@ export const uploadProfilePhoto = async (file: File) => {
 
 export const getMyCorrections = async () =>
   (await api.get<{ data: CorrectionRequest[] }>("/profile/corrections")).data;
+
+export type CorrectionStatus = CorrectionRequest["status"];
+
+/** HR / Admin queue (backend: Admin, HR or employees:manage). */
+export const getCorrectionsForReview = async (status: CorrectionStatus) =>
+  (await api.get<{ data: CorrectionRequest[] }>(`/profile/corrections/review?status=${status}`)).data;
+
+export const decideCorrection = ({ id, decision, note }: { id: string; decision: "approve" | "reject"; note?: string }) =>
+  api.patch(`/profile/corrections/${id}/${decision}`, { json: { note } });
 
 export const createCorrection = (v: {
   section: CorrectionSection;
