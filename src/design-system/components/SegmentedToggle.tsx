@@ -8,6 +8,8 @@ export type SegmentedToggleProps<T extends string> = {
   disabled?: boolean;
   /** Label 6px above the track (Figma leave sheets 173:49912) instead of 10 (attendance 173:50150). */
   tight?: boolean;
+  /** Red asterisk after the label, as on Field. */
+  required?: boolean;
 };
 
 /**
@@ -21,10 +23,18 @@ export function SegmentedToggle<T extends string>({
   onChange,
   disabled,
   tight = false,
+  required = false,
 }: SegmentedToggleProps<T>) {
   return (
     <div className="flex min-w-0 flex-col gap-1.5">
-      <span className="text-[13px] leading-[18px] font-semibold text-wz-heading">{label}</span>
+      <span className="text-[13px] leading-[18px] font-semibold text-wz-heading">
+        {label}
+        {required ? (
+          <span className="ml-1 text-wz-error" aria-hidden>
+            *
+          </span>
+        ) : null}
+      </span>
       <div
         role="radiogroup"
         aria-label={label}
