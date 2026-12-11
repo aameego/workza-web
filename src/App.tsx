@@ -18,6 +18,7 @@ import DepartmentsPage from "./pages/departments/DepartmentsPage";
 import OrganizationPage from "./pages/settings/OrganizationPage";
 import RegularizationPage from "./pages/regularization/RegularizationPage";
 import AdvanceLoanPage from "./pages/advance-loan/AdvanceLoanPage";
+import ExpensesPage from "./pages/expenses/ExpensesPage";
 import MyProfilePage from "./pages/profile/MyProfilePage";
 import NotificationsPage from "./pages/notifications/NotificationsPage";
 import CorrectionReviewPage from "./pages/corrections/CorrectionReviewPage";
@@ -96,6 +97,8 @@ function App() {
                   <RegularizationPage />
                 ) : item.path === "/advance-loan" ? (
                   <AdvanceLoanPage />
+                ) : item.path === "/expenses" ? (
+                  <ExpensesPage />
                 ) : (
                   <EmptyScreen />
                 )

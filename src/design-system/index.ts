@@ -43,6 +43,8 @@ export { TabSwitcher } from "./components/TabSwitcher";
 export type { TabSwitcherItem, TabSwitcherProps } from "./components/TabSwitcher";
 
 export { FilterSelect } from "./components/FilterSelect";
+export { DateFilter } from "./components/DateFilter";
+export type { DateFilterProps } from "./components/DateFilter";
 export { MonthSelect } from "./components/MonthSelect";
 export { SuccessToast, SuccessToastHost } from "./components/SuccessToast";
 export { showSuccessToast } from "./components/toastBus";

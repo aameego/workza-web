@@ -7,7 +7,8 @@ import {
 
 export type SearchableEmployeeSelectProps = {
   value: string;
-  onChange: (employeeId: string) => void;
+  /** The picked row comes along so callers can show its name/code without refetching. */
+  onChange: (employeeId: string, employee?: EmployeeSearchResult) => void;
   disabled?: boolean;
   hasError?: boolean;
   placeholder?: string;
@@ -194,7 +195,7 @@ export default function SearchableEmployeeSelect({
                     onClick={() => {
                       setSelected(emp);
                       setSearchTerm("");
-                      onChange(emp._id);
+                      onChange(emp._id, emp);
                       setOpen(false);
                     }}
                   >

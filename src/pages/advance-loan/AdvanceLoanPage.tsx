@@ -1,8 +1,9 @@
-import { useRef, useState, type ReactNode } from "react";
-import { CalendarDays, Check, Eye, MoreVertical, Plus, X } from "lucide-react";
+import { useState, type ReactNode } from "react";
+import { Check, Eye, MoreVertical, Plus, X } from "lucide-react";
 import {
   Badge,
   Button,
+  DateFilter,
   DropdownMenu,
   DropdownMenuItem,
   FilterSelect,
@@ -93,7 +94,6 @@ function LoanRequests({ scope, access }: { scope: LoanScope; access: ReturnType<
   const [page, setPage] = useState(1);
   const [dialog, setDialog] = useState<Dialog>(null);
   const [menu, setMenu] = useState<{ row: LoanRequest; anchor: HTMLElement } | null>(null);
-  const dateRef = useRef<HTMLInputElement>(null);
 
   const team = scope === "team";
   const query = useLoanRequests(scope, filters, page);
@@ -168,34 +168,7 @@ function LoanRequests({ scope, access }: { scope: LoanScope; access: ReturnType<
               </option>
             ))}
           </FilterSelect>
-          {/* Same face as FilterSelect; the native date picker sits invisibly on top. */}
-          <label className="relative inline-flex h-10 shrink-0 cursor-pointer items-center gap-1.5 rounded-wz-md border border-wz-border bg-white px-3 text-[13px] text-wz-text-muted hover:border-wz-neutral-400 has-[input:focus-visible]:border-wz-primary">
-            <span className="leading-[normal] whitespace-nowrap">{filters.date ? shortDate(`${filters.date}T00:00:00+05:30`, true) : "Select Date"}</span>
-            {filters.date ? (
-              <button
-                type="button"
-                aria-label="Clear date"
-                className="relative z-10 inline-flex cursor-pointer border-0 bg-transparent p-0 text-wz-text-muted"
-                onClick={(e) => {
-                  e.preventDefault();
-                  setFilter("date")("");
-                }}
-              >
-                <X size={12} />
-              </button>
-            ) : (
-              <CalendarDays size={12} aria-hidden />
-            )}
-            <input
-              ref={dateRef}
-              type="date"
-              aria-label="Select date"
-              value={filters.date || ""}
-              onChange={(e) => setFilter("date")(e.target.value)}
-              onClick={() => dateRef.current?.showPicker?.()}
-              className="absolute inset-0 size-full cursor-pointer opacity-0"
-            />
-          </label>
+          <DateFilter value={filters.date || ""} onChange={setFilter("date")} />
         </div>
         {!team ? (
           <Button size="toolbar" className="shrink-0 gap-2" onClick={() => setDialog({ kind: "new" })}>
