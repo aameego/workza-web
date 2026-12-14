@@ -1,6 +1,7 @@
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { X } from "lucide-react";
 import { cn } from "../cn";
+import { trapTab } from "./focusTrap";
 
 export type ModalProps = {
   open: boolean;
@@ -21,10 +22,13 @@ export function Modal({
   size = "md",
   className,
 }: ModalProps) {
+  const dialogRef = useRef<HTMLDivElement>(null);
+
   useEffect(() => {
     if (!open) return undefined;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") onClose();
+      if (e.key === "Tab" && dialogRef.current) trapTab(e, dialogRef.current);
     };
     window.addEventListener("keydown", onKey);
     const prev = document.body.style.overflow;
@@ -54,6 +58,7 @@ export function Modal({
           size === "lg" ? "max-w-[820px]" : "max-w-[650px]",
           className,
         )}
+        ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby="wz-modal-title"

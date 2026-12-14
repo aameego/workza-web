@@ -1,6 +1,7 @@
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { Check, Info, Trash2, X } from "lucide-react";
 import { cn } from "../cn";
+import { trapTab } from "./focusTrap";
 
 export type ConfirmTone = "neutral" | "destructive" | "success";
 
@@ -52,10 +53,13 @@ export function ConfirmDialog({
     if (!loading) onClose();
   };
 
+  const dialogRef = useRef<HTMLDivElement>(null);
+
   useEffect(() => {
     if (!open || loading) return undefined;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") onClose();
+      if (e.key === "Tab" && dialogRef.current) trapTab(e, dialogRef.current);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -78,6 +82,7 @@ export function ConfirmDialog({
       }}
     >
       <div
+        ref={dialogRef}
         role="alertdialog"
         aria-modal="true"
         aria-labelledby="wz-confirm-title"

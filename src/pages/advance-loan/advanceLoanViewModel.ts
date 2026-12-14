@@ -55,7 +55,11 @@ export const METHOD_LABEL: Record<PaymentMethod, string> = {
 const IST = "Asia/Kolkata";
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 
-export const money = (n?: number | null) => `₹${Math.round(Number(n) || 0).toLocaleString("en-IN")}`;
+/** "₹1,200" for whole rupees, "₹12.50" when there are paise — never rounds a claim away. */
+export const money = (n?: number | null) => {
+  const v = Math.round((Number(n) || 0) * 100) / 100;
+  return `₹${v.toLocaleString("en-IN", { minimumFractionDigits: Number.isInteger(v) ? 0 : 2, maximumFractionDigits: 2 })}`;
+};
 
 const validDate = (v?: string | null) => {
   if (!v) return null;

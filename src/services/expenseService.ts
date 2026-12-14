@@ -1,4 +1,4 @@
-import { api } from "../lib/apiClient";
+import { api, type ApiBlobResult } from "../lib/apiClient";
 
 export const EXPENSE_CATEGORIES = [
   "Travel",
@@ -115,6 +115,23 @@ export const submitExpense = (id: string) => api.patch(`/expenses/${id}/submit`)
 /** Owner withdraws a pending claim back to Draft. */
 export const cancelExpense = (id: string) => api.patch(`/expenses/${id}/cancel`);
 export const deleteExpense = (id: string) => api.delete(`/expenses/${id}`);
+
+export type ExpenseBulkResult = {
+  message: string;
+  created: number;
+  failed: number;
+  /** Sheet row number (header = row 1) and why it was skipped. */
+  errors: { row: number; message: string }[];
+};
+
+/** Admin/HR: filled template → one Pending claim per row. */
+export const bulkUploadExpenses = (file: File) => {
+  const fd = new FormData();
+  fd.append("file", file);
+  return api.post<ExpenseBulkResult>("/expenses/bulk-upload", { body: fd });
+};
+
+export const downloadExpenseTemplate = (): Promise<ApiBlobResult> => api.getBlob("/expenses/bulk-upload/template");
 
 /** Receipts need the auth header, so fetch the file and open it as a blob URL. */
 export const openReceipt = async (id: string) => {

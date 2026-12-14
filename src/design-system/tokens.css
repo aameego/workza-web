@@ -86,21 +86,21 @@
   --wz-font-overline: 600 12px/16px var(--wz-font);
   --wz-font-button: 600 14px/20px var(--wz-font);
 
-  /* Badge soft fills — Figma Feedback/Status Badge (1:13510) */
+  /* Badge soft fills — Figma Feedback/Status Badge (1:13510); text shades darkened to meet WCAG AA 4.5:1 (badgeContrast.test.ts). */
   --wz-badge-success-bg: #ecfdf3;
-  --wz-badge-success-fg: #12b76a;
+  --wz-badge-success-fg: #027a48;
   --wz-badge-warning-bg: #fffaeb;
-  --wz-badge-warning-fg: #f79009;
+  --wz-badge-warning-fg: #b54708;
   --wz-badge-error-bg: #fef3f2;
-  --wz-badge-error-fg: #d92d20;
+  --wz-badge-error-fg: #b42318;
   --wz-badge-info-bg: #e8eefb;
   --wz-badge-info-fg: #1f5da3;
   --wz-badge-neutral-bg: #f1f3f5;
-  --wz-badge-neutral-fg: #6c757d;
+  --wz-badge-neutral-fg: #495057;
   --wz-badge-extra-bg: rgba(138, 56, 245, 0.08);
-  --wz-badge-extra-fg: #7c3aed;
+  --wz-badge-extra-fg: #6927da;
   --wz-badge-blue-bg: rgba(14, 165, 233, 0.08);
-  --wz-badge-blue-fg: #0ea5e9;
+  --wz-badge-blue-fg: #026aa2;
 }
 
 @theme {
