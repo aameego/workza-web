@@ -90,7 +90,9 @@ it("hides admin menus from self-service roles (ATT-FN-08)", () => {
   expect(labels({ role: "Employee", permissions: [] })).not.toContain("Reports");
   expect(labels({ role: "Employee", permissions: [] })).toContain("Attendance");
   expect(labels({ role: "Manager", permissions: ["employees:view"] })).toContain("Employees");
-  expect(labels({ role: "HR" })).toContain("Recruitment");
+  expect(labels({ role: "HR" })).toContain("Reports");
+  expect(labels({ role: "HR" })).not.toContain("Recruitment");
+  expect(labels({ role: "HR" })).not.toContain("Documents");
 });
 
 describe("intern sidebar (INT-FN-13)", () => {
@@ -99,6 +101,6 @@ describe("intern sidebar (INT-FN-13)", () => {
       role: "Intern",
       permissions: ["dashboard:view", "attendance:view", "leave:view", "leave:apply", "documents:view", "settings:profile"],
     }).map((i) => i.label);
-    expect(items).toEqual(["Dashboard", "Attendance", "Leave", "Documents", "Settings"]);
+    expect(items).toEqual(["Dashboard", "Attendance", "Leave", "Settings"]);
   });
 });

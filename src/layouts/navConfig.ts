@@ -9,8 +9,6 @@ import {
   CircleDollarSign,
   Wallet,
   CreditCard,
-  Briefcase,
-  FileText,
   DoorOpen,
   BarChart3,
   Settings,
@@ -36,8 +34,6 @@ export const APP_NAV_ITEMS: NavItem[] = [
   { label: "Payroll", path: "/payroll", icon: CircleDollarSign },
   { label: "Expenses", path: "/expenses", icon: Wallet },
   { label: "Advance Loan", path: "/advance-loan", icon: CreditCard },
-  { label: "Recruitment", path: "/recruitment", icon: Briefcase },
-  { label: "Documents", path: "/documents", icon: FileText },
   { label: "Resignation", path: "/resignation", icon: DoorOpen },
   { label: "Reports", path: "/reports", icon: BarChart3 },
   { label: "Settings", path: "/settings", icon: Settings },
@@ -50,7 +46,6 @@ export const APP_NAV_ITEMS: NavItem[] = [
 const NAV_PERMISSIONS: Record<string, string[]> = {
   "/departments": ["departments:view", "departments:manage"],
   "/employees": ["employees:view", "employees:manage", "consultancy:view", "consultancy:manage"],
-  "/recruitment": ["recruitment:view", "recruitment:manage"],
   "/reports": ["reports:view", "payroll:reports"],
 };
 
