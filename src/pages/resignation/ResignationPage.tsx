@@ -6,6 +6,7 @@ import { readSessionUser } from "../../layouts/sessionUser";
 import type { Resignation, ResignationFilters, ResignationScope } from "../../services/resignationService";
 import {
   STATUS_FILTERS,
+  TYPE_FILTERS,
   actedBy,
   approvedLwd,
   approverReason,
@@ -106,7 +107,7 @@ function ResignationRequests({ scope }: { scope: ResignationScope }) {
   const total = data?.total ?? 0;
   const from = total ? (page - 1) * PAGE_SIZE + 1 : 0;
   const summary = `Showing ${from}–${Math.min(page * PAGE_SIZE, total)} of ${total} entries`;
-  const filtered = Boolean(filters.status || filters.month || filters.search);
+  const filtered = Boolean(filters.type || filters.status || filters.month || filters.search);
   const empty = query.isLoading
     ? "Loading requests…"
     : query.isError
@@ -119,15 +120,16 @@ function ResignationRequests({ scope }: { scope: ResignationScope }) {
             ? "No requests are waiting for HR sign-off."
             : "No resignation requests from your team.";
 
+  // Figma 525:214801 / 525:215514: equal columns, then Request Status (100) and Actions (80 + row padding).
   const headers: [string, string?][] = [
-    ...(mine ? [] : ([["Employee", "w-[120px]"]] as [string, string][])),
-    ["Submission Date", "w-[96px]"],
-    ["Requested LWD", "w-[96px]"],
-    ["Approved LWD", "w-[96px]"],
+    ...(mine ? [] : ([["Employee"]] as [string][])),
+    ["Submission Date"],
+    ["Requested LWD"],
+    ["Approved LWD"],
     ["Submission Reason"],
-    ["Approver/ RM Reason"],
-    ["Approved By\n(RM/HR/Admin)", "w-[120px]"],
-    ["Clearance Stage", "w-[110px]"],
+    [hr ? "Approver/RM Reason" : "Approver/ RM Reason"],
+    ["Approved By\n(RM/HR/Admin)"],
+    ["Clearance Stage"],
     ["Request Status", "w-[100px]"],
     ["Actions", "w-[96px] text-center"],
   ];
@@ -138,7 +140,7 @@ function ResignationRequests({ scope }: { scope: ResignationScope }) {
       <div className="flex items-center justify-between gap-4 max-md:flex-col max-md:items-stretch">
         <div className="flex min-w-0 flex-wrap items-center gap-4 max-md:gap-3">
           {!mine ? (
-            <label className="relative block h-10 w-[206px] max-w-full shrink-0 max-md:w-full">
+            <label className="relative block h-10 w-[290px] max-w-full shrink-0 max-md:w-full">
               <Search size={16} className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-[#6c757d]" aria-hidden />
               <input
                 type="search"
@@ -151,6 +153,14 @@ function ResignationRequests({ scope }: { scope: ResignationScope }) {
               />
             </label>
           ) : null}
+          <FilterSelect aria-label="Request type" value={filters.type || ""} onChange={(e) => setFilter("type")(e.target.value)}>
+            <option value="">Request Type</option>
+            {TYPE_FILTERS.map(([v, l]) => (
+              <option key={v} value={v}>
+                {l}
+              </option>
+            ))}
+          </FilterSelect>
           <FilterSelect aria-label="Request status" value={filters.status || ""} onChange={(e) => setFilter("status")(e.target.value)}>
             <option value="">Request Status</option>
             {STATUS_FILTERS.map(([v, l]) => (
@@ -195,7 +205,7 @@ function ResignationRequests({ scope }: { scope: ResignationScope }) {
                 {headers.map(([h, cls]) => (
                   <th
                     key={h}
-                    className={cn("border-b border-[#e9ecef] bg-[#f8f9fa] px-2 py-3 align-middle font-semibold whitespace-pre-line first:pl-4 last:pr-4", cls)}
+                    className={cn("border-b border-[#e9ecef] bg-[#f8f9fa] py-3 pr-3 pl-0 align-middle font-semibold whitespace-pre-line first:pl-4 last:pr-4", cls)}
                   >
                     {h}
                   </th>
@@ -216,14 +226,14 @@ function ResignationRequests({ scope }: { scope: ResignationScope }) {
                   const [label, tone] = statusBadge(r);
                   const pending = r.status === "Pending";
                   return (
-                    <tr key={r._id} className="border-b border-[#e9ecef] last:border-b-0 [&>td]:px-2 [&>td]:py-3.5 [&>td]:align-middle [&>td:first-child]:pl-4 [&>td:last-child]:pr-4">
+                    <tr key={r._id} className="border-b border-[#e9ecef] last:border-b-0 [&>td]:py-3.5 [&>td]:pr-3 [&>td]:pl-0 [&>td]:align-middle [&>td:first-child]:pl-4 [&>td:last-child]:pr-4">
                       {!mine ? (
                         <td className="break-words">
                           {emp?.name || "-"}
                           {emp?.employeeCode ? <Muted>{emp.employeeCode}</Muted> : null}
                         </td>
                       ) : null}
-                      <td>{shortDate(r.submissionDate || r.createdAt)}</td>
+                      <td>{(hr ? fullDate : shortDate)(r.submissionDate || r.createdAt)}</td>
                       <td>{fullDate(requestedLwd(r))}</td>
                       <td>{fullDate(approvedLwd(r))}</td>
                       <td className="break-words">

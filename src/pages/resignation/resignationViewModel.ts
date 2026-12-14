@@ -54,6 +54,12 @@ export const EXIT_STAGES: { key: ExitStage; label: string; title: string; subtit
 
 export const OWNER_OPTIONS = ["Reporting manager", "HR", "IT / Admin", "Finance"] as const;
 
+/** Figma "Request Type": who raised the request. */
+export const TYPE_FILTERS: [string, string][] = [
+  ["self", "Self-submitted"],
+  ["hr", "Raised by HR"],
+];
+
 export const STATUS_FILTERS: [string, string][] = [
   ["pending", "Pending"],
   ["approved", "Approved"],
@@ -119,6 +125,14 @@ export const clearanceStage = (r: Resignation) => {
 };
 
 export const requestedLwd = (r: Resignation) => r.requestedLastWorkingDay || r.lastWorkingDay;
+
+/** Submission day (IST) as YYYY-MM-DD. */
+export const submittedKey = (r: Resignation) =>
+  new Date(r.submissionDate || r.createdAt || Date.now()).toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
+
+/** Figma "LWD as per Notice": submission day + notice period (HR's figure once confirmed, else the policy's, else 30). */
+export const noticeLwdOf = (r: Resignation) =>
+  addDays(submittedKey(r), r.exitCycle?.hrConfirmation?.noticePeriodDays ?? r.noticePeriodDays ?? 30);
 
 /** HR's approved LWD once confirmed. */
 export const approvedLwd = (r: Resignation) =>
