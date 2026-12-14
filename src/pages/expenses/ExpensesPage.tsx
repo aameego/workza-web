@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { Check, Eye, Plus, Send, ShieldCheck, Trash2, Undo2, X } from "lucide-react";
+import { Check, Eye, Plus, Send, ShieldCheck, Trash2, Undo2, Upload, X } from "lucide-react";
 import { Badge, Button, DateFilter, FilterSelect, Pagination, cn } from "../../design-system";
 import { useExpenseDashboard, useExpenses } from "../../hooks/useExpenses";
 import { readSessionUser } from "../../layouts/sessionUser";
@@ -13,17 +13,25 @@ import {
   type ExpenseView,
 } from "../../services/expenseService";
 import LeaveMetrics from "../leave/LeaveMetrics";
-import { ExpenseActionDialog, ExpenseDecisionDialog, SubmitExpenseModal, type ExpenseAction } from "./ExpenseModals";
+import {
+  BulkUploadExpensesModal,
+  ExpenseActionDialog,
+  ExpenseDecisionDialog,
+  SubmitExpenseModal,
+  type ExpenseAction,
+} from "./ExpenseModals";
 import {
   STATUSES,
   STATUS_BADGE,
   categoryValue,
+  claimantId,
   decidedBy,
   employeeOf,
   expenseAccess,
   expenseMetrics,
   money,
   receiptLabel,
+  requestTabs,
   shortDate,
 } from "./expenseViewModel";
 
@@ -35,12 +43,11 @@ const PAGE_SIZE = 10;
  * filter toolbar, category breakdown for this month, and the claims table.
  */
 export default function ExpensesPage() {
-  const access = expenseAccess(readSessionUser());
+  const user = readSessionUser();
+  const access = expenseAccess(user);
   const dashboard = useExpenseDashboard();
   const d = dashboard.data;
-  // Until the dashboard says otherwise, assume what the login suggests.
-  const hasOwn = d ? Boolean(d.self) : access.hasOwn;
-  const hasTeam = Boolean(d?.team);
+  const { hasOwn, hasTeam } = requestTabs(d, access.hasOwn);
   const [picked, setPicked] = useState<ExpenseView>("mine");
   const view: ExpenseView = !hasOwn ? "team" : !hasTeam ? "mine" : picked;
   const block = view === "mine" ? d?.self : d?.team;
@@ -79,7 +86,9 @@ export default function ExpensesPage() {
         summary={block?.summary}
         categories={block?.categoryBreakdown}
         canSubmit={view === "mine" || access.canFileForOthers}
+        canBulkUpload={access.canFileForOthers}
         canReimburse={access.canReimburse}
+        myEmployeeId={user?.employeeId || ""}
       />
     </div>
   );
@@ -93,6 +102,7 @@ const iconBtn = "inline-flex cursor-pointer items-center justify-center rounded-
 
 type Dialog =
   | { kind: "new" }
+  | { kind: "bulk" }
   | { kind: "approve" | "reject"; row: Expense }
   | { kind: "action"; action: ExpenseAction; row: Expense }
   | null;
@@ -113,14 +123,19 @@ function ExpenseRequests({
   summary,
   categories,
   canSubmit,
+  canBulkUpload,
   canReimburse,
+  myEmployeeId,
 }: {
   view: ExpenseView;
   prefix: "My" | "Team" | "Total";
   summary?: ExpenseSummary | null;
   categories?: CategoryTotal[] | null;
   canSubmit: boolean;
+  /** Admin/HR only: rows carry no receipt, which only their import may skip. */
+  canBulkUpload: boolean;
   canReimburse: boolean;
+  myEmployeeId: string;
 }) {
   const [filters, setFilters] = useState<ExpenseFilters>({});
   const [page, setPage] = useState(1);
@@ -142,7 +157,10 @@ function ExpenseRequests({
   const pageSummary = `Showing ${from}–${Math.min(page * PAGE_SIZE, total)} of ${total} entries`;
   const empty = query.isLoading ? "Loading expenses…" : query.isError ? "Could not load expenses." : "No expenses found.";
 
-  const reimbursable = (r: Expense) => team && canReimburse && r.status === "Approved";
+  // Nobody decides or reimburses their own claim (the API refuses it too).
+  const isOwn = (r: Expense) => Boolean(myEmployeeId) && claimantId(r) === myEmployeeId;
+  const decidable = (r: Expense) => team && r.status === "Pending" && !isOwn(r);
+  const reimbursable = (r: Expense) => team && canReimburse && r.status === "Approved" && !isOwn(r);
   // Figma's My Requests table has no Actions column; it only appears when a row has owner actions.
   const showActions = team || rows.some((r) => ownerActions(r).length > 0);
 
@@ -189,12 +207,20 @@ function ExpenseRequests({
           </FilterSelect>
           <DateFilter value={filters.date || ""} onChange={setFilter("date")} />
         </div>
-        {canSubmit ? (
-          <Button size="toolbar" className="shrink-0 gap-2" onClick={() => setDialog({ kind: "new" })}>
-            <Plus size={16} aria-hidden />
-            Submit Expense
-          </Button>
-        ) : null}
+        <div className="flex shrink-0 items-center gap-3 max-md:[&>*]:flex-1">
+          {canBulkUpload ? (
+            <Button variant="secondary" size="toolbar" className="shrink-0 gap-2" onClick={() => setDialog({ kind: "bulk" })}>
+              <Upload size={16} aria-hidden />
+              Bulk Upload
+            </Button>
+          ) : null}
+          {canSubmit ? (
+            <Button size="toolbar" className="shrink-0 gap-2" onClick={() => setDialog({ kind: "new" })}>
+              <Plus size={16} aria-hidden />
+              Submit Expense
+            </Button>
+          ) : null}
+        </div>
       </div>
 
       {/* Category breakdown this month */}
@@ -291,7 +317,7 @@ function ExpenseRequests({
                       {showActions ? (
                         <td>
                           <div className="flex items-center justify-center gap-1">
-                            {team && r.status === "Pending" ? (
+                            {decidable(r) ? (
                               <>
                                 <button type="button" className={cn(iconBtn, "text-[#12b76a]")} aria-label="Approve" onClick={() => setDialog({ kind: "approve", row: r })}>
                                   <Check size={12} />
@@ -344,7 +370,8 @@ function ExpenseRequests({
         ) : null}
       </div>
 
-      {dialog?.kind === "new" ? <SubmitExpenseModal forOthers={team} onClose={() => setDialog(null)} /> : null}
+      {dialog?.kind === "new" ? <SubmitExpenseModal forOthers={team} onClose={() => setDialog(null)} onCreated={() => setPage(1)} /> : null}
+      {dialog?.kind === "bulk" ? <BulkUploadExpensesModal onClose={() => setDialog(null)} /> : null}
       {dialog?.kind === "approve" || dialog?.kind === "reject" ? (
         <ExpenseDecisionDialog row={dialog.row} decision={dialog.kind} onClose={() => setDialog(null)} />
       ) : null}

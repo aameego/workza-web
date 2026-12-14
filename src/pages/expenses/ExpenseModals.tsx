@@ -5,15 +5,18 @@ import {
   Button,
   ConfirmDialog,
   Field,
+  FileUploadZone,
   Input,
   Modal,
   Select,
   TextArea,
   cn,
   showSuccessToast,
+  type UploadState,
 } from "../../design-system";
 import {
   useApproveExpense,
+  useBulkUploadExpenses,
   useCancelExpense,
   useCreateExpense,
   useDeleteExpense,
@@ -24,14 +27,12 @@ import {
 import { ApiError } from "../../lib/apiClient";
 import { initialsFor } from "../../layouts/sessionUser";
 import type { EmployeeSearchResult } from "../../services/employeeService";
-import { EXPENSE_CATEGORIES, type Expense } from "../../services/expenseService";
+import { fileNameFromContentDisposition, saveDownload } from "../../lib/saveDownload";
+import { EXPENSE_CATEGORIES, downloadExpenseTemplate, type Expense } from "../../services/expenseService";
 import SearchableEmployeeSelect from "../attendance/SearchableEmployeeSelect";
-import { RECEIPT_TYPES, employeeOf, money, validateExpenseForm, type ExpenseForm } from "./expenseViewModel";
+import { RECEIPT_TYPES, employeeOf, money, todayIst, validateExpenseForm, type ExpenseForm } from "./expenseViewModel";
 
 const errorText = (err: unknown, fallback: string) => (err instanceof ApiError ? err.message : fallback);
-
-/** Today as YYYY-MM-DD in IST, for the date default and max. */
-const todayIst = () => new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
 
 const EMPTY: ExpenseForm = {
   employeeId: "",
@@ -48,7 +49,16 @@ const EMPTY: ExpenseForm = {
  * Figma "Submit My Expense" (466:120776) and, for Admin/HR filing on someone's
  * behalf, "Submit Expense" with Employee/ Consultant + Selected Employee (466:120842).
  */
-export function SubmitExpenseModal({ forOthers, onClose }: { forOthers: boolean; onClose: () => void }) {
+export function SubmitExpenseModal({
+  forOthers,
+  onClose,
+  onCreated,
+}: {
+  forOthers: boolean;
+  onClose: () => void;
+  /** After a successful save, so the list can jump to the new row. */
+  onCreated?: () => void;
+}) {
   const [form, setForm] = useState<ExpenseForm>({ ...EMPTY, expenseDate: todayIst() });
   const [employee, setEmployee] = useState<EmployeeSearchResult | null>(null);
   const [errors, setErrors] = useState<Partial<Record<keyof ExpenseForm, string>>>({});
@@ -78,6 +88,7 @@ export function SubmitExpenseModal({ forOthers, onClose }: { forOthers: boolean;
         submitNow: form.submitNow,
       });
       showSuccessToast(form.submitNow ? "Expense submitted for approval" : "Expense saved as draft");
+      onCreated?.();
       onClose();
     } catch (err) {
       setApiError(errorText(err, "Could not submit the expense."));
@@ -368,5 +379,86 @@ export function ExpenseActionDialog({ row, action, onClose }: { row: Expense; ac
         </p>
       ) : null}
     </ConfirmDialog>
+  );
+}
+
+const SHEET_TYPES = [".xlsx", ".xls", ".csv"];
+
+/**
+ * Figma Bulk Upload (525:196240): Admin/HR upload the filled template; each
+ * row becomes a Pending claim. Skipped rows are listed under the file
+ * (chosen over Figma's separate "View Error Logs" screen).
+ */
+export function BulkUploadExpensesModal({ onClose }: { onClose: () => void }) {
+  const [upload, setUpload] = useState<UploadState | null>(null);
+  const [rowErrors, setRowErrors] = useState<{ row: number; message: string }[]>([]);
+  const [templateBusy, setTemplateBusy] = useState(false);
+  const [templateError, setTemplateError] = useState("");
+  const bulk = useBulkUploadExpenses();
+
+  const close = () => {
+    if (!bulk.isPending) onClose();
+  };
+
+  const onFile = async (file: File) => {
+    setRowErrors([]);
+    if (!SHEET_TYPES.some((ext) => file.name.toLowerCase().endsWith(ext))) {
+      return setUpload({ name: file.name, status: "error", message: "Upload the template as XLSX, XLS or CSV." });
+    }
+    setUpload({ name: file.name, status: "uploading" });
+    try {
+      const result = await bulk.mutateAsync(file);
+      setRowErrors(result.errors);
+      setUpload({ name: file.name, status: result.created ? "done" : "error", message: result.message });
+      if (result.created) showSuccessToast(result.message);
+    } catch (err) {
+      setUpload({ name: file.name, status: "error", message: errorText(err, "Bulk upload failed.") });
+    }
+  };
+
+  const onDownloadTemplate = async () => {
+    setTemplateError("");
+    setTemplateBusy(true);
+    try {
+      const { blob, headers } = await downloadExpenseTemplate();
+      await saveDownload(blob, fileNameFromContentDisposition(headers.get("content-disposition"), "expense-bulk-upload-template.xlsx"));
+    } catch (err) {
+      setTemplateError(errorText(err, "Unable to download the template. Please try again."));
+    } finally {
+      setTemplateBusy(false);
+    }
+  };
+
+  return (
+    <Modal open title="Bulk Upload" onClose={close}>
+      <FileUploadZone
+        title="Upload File"
+        accept={[...SHEET_TYPES, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "application/vnd.ms-excel", "text/csv"].join(",")}
+        hint="Supported formates: XLSX, XLS or CSV · Max 5 MB"
+        upload={upload}
+        onFile={(f) => void onFile(f)}
+        onClear={() => {
+          setUpload(null);
+          setRowErrors([]);
+        }}
+        onDownloadTemplate={() => void onDownloadTemplate()}
+        templateBusy={templateBusy}
+      >
+        {templateError ? (
+          <p className="m-0 text-xs text-wz-error" role="alert">
+            {templateError}
+          </p>
+        ) : null}
+        {rowErrors.length ? (
+          <ul aria-label="Skipped rows" className="m-0 flex max-h-40 list-none flex-col gap-1 overflow-auto p-0 text-xs text-wz-error">
+            {rowErrors.map((e) => (
+              <li key={e.row}>
+                Row {e.row}: {e.message}
+              </li>
+            ))}
+          </ul>
+        ) : null}
+      </FileUploadZone>
+    </Modal>
   );
 }

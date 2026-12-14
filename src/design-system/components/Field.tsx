@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { cloneElement, isValidElement, type ReactElement, type ReactNode } from "react";
 import { cn } from "../cn";
 
 export type FieldProps = {
@@ -21,6 +21,13 @@ export function Field({
   className,
   children,
 }: FieldProps) {
+  // Tie the message to the control so screen readers announce it on focus.
+  const messageId = htmlFor && (error || hint) ? `${htmlFor}-${error ? "error" : "hint"}` : undefined;
+  const control =
+    messageId && isValidElement(children)
+      ? cloneElement(children as ReactElement<{ "aria-describedby"?: string }>, { "aria-describedby": messageId })
+      : children;
+
   return (
     <div className={cn("flex min-w-0 flex-col gap-1.5", className)}>
       <label
@@ -34,13 +41,13 @@ export function Field({
           </span>
         ) : null}
       </label>
-      {children}
+      {control}
       {error ? (
-        <p className="m-0 text-xs leading-4 text-wz-error" role="alert">
+        <p id={messageId} className="m-0 text-xs leading-4 text-wz-error" role="alert">
           {error}
         </p>
       ) : hint ? (
-        <p className="m-0 text-xs leading-4 text-wz-text-muted">{hint}</p>
+        <p id={messageId} className="m-0 text-xs leading-4 text-wz-text-muted">{hint}</p>
       ) : null}
     </div>
   );

@@ -1,6 +1,7 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   approveExpense,
+  bulkUploadExpenses,
   cancelExpense,
   createExpense,
   deleteExpense,
@@ -28,7 +29,7 @@ export function useExpenseDashboard() {
 }
 
 /** Every expense mutation refreshes the lists and the dashboard cards. */
-function useExpenseMutation<V>(fn: (vars: V) => Promise<unknown>) {
+function useExpenseMutation<V, R>(fn: (vars: V) => Promise<R>) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: fn,
@@ -45,3 +46,4 @@ export const useReimburseExpense = () => useExpenseMutation(reimburseExpense);
 export const useSubmitExpense = () => useExpenseMutation(submitExpense);
 export const useCancelExpense = () => useExpenseMutation(cancelExpense);
 export const useDeleteExpense = () => useExpenseMutation(deleteExpense);
+export const useBulkUploadExpenses = () => useExpenseMutation(bulkUploadExpenses);
