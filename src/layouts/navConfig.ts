@@ -66,6 +66,18 @@ export const navItemsFor = (
   });
 };
 
+const PAYROLL_ADMIN_PERMISSIONS = ["payroll:manage", "payroll:config", "payroll:components"];
+
+/** Payroll admins see Payroll Records; everyone else sees their own payslips (UI hint; the API decides). */
+export const isPayrollAdmin = (user: { role?: string; permissions?: string[] } | null) =>
+  user?.role === "Admin" ||
+  user?.role === "HR" ||
+  Boolean(user?.permissions?.some((p) => PAYROLL_ADMIN_PERMISSIONS.includes(p)));
+
+/** Sidebar label and page title: "/payroll" reads "My Payslips" for non-admins (Figma 525:214834). */
+export const navLabel = (item: NavItem, user: { role?: string; permissions?: string[] } | null) =>
+  item.path === "/payroll" && !isPayrollAdmin(user) ? "My Payslips" : item.label;
+
 export const PAGE_TITLES: Record<string, string> = {
   "/dashboard": "Dashboard",
   "/departments": "Departments",

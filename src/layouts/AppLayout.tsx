@@ -18,6 +18,7 @@ import { Link } from "react-router-dom";
 import {
   APP_NAV_ITEMS,
   navItemsFor,
+  navLabel,
   crumbsForPath,
   isNavPathActive,
   normalizeAppPath,
@@ -86,7 +87,7 @@ export default function AppLayout() {
     (item) => currentPath === item.path || currentPath.startsWith(`${item.path}/`),
   );
   const routeBlocked = navRoot ? !navItemsFor(user).includes(navRoot) : false;
-  const pageTitle = titleForPath(location.pathname, location.search);
+  const pageTitle = navRoot?.path === "/payroll" ? navLabel(navRoot, user) : titleForPath(location.pathname, location.search);
   const pageCrumbs = crumbsForPath(location.pathname, location.search);
   const vendorBase = `/${vendorCode}`;
   const displayName = displayNameFor(user);
@@ -285,7 +286,7 @@ export default function AppLayout() {
                     collapsedDesktop &&
                       "m-0 h-10 w-11 justify-center p-0",
                   )}
-                  title={item.label}
+                  title={navLabel(item, user)}
                   onClick={() => goTo(item.path)}
                 >
                   {active && !collapsedDesktop ? (
@@ -299,7 +300,7 @@ export default function AppLayout() {
                   ) : null}
                   <Icon size={18} />
                   <span className={cn(collapsedDesktop && "hidden")}>
-                    {item.label}
+                    {navLabel(item, user)}
                   </span>
                 </button>
               );

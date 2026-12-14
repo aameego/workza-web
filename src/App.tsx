@@ -4,6 +4,7 @@ import LoginPage from "./auth/LoginPage";
 import ForgotPasswordPage from "./auth/ForgotPasswordPage";
 import AppLayout from "./layouts/AppLayout";
 import EmptyScreen from "./pages/EmptyScreen";
+import PayrollPage from "./pages/payroll/PayrollPage";
 import AttendancePage from "./pages/attendance/AttendancePage";
 import LeavePage from "./pages/leave/LeavePage";
 import LeavePolicyPage from "./pages/leave/LeavePolicyPage";
@@ -102,6 +103,8 @@ function App() {
                   <ExpensesPage />
                 ) : item.path === "/resignation" ? (
                   <ResignationPage />
+                ) : item.path === "/payroll" ? (
+                  <PayrollPage />
                 ) : (
                   <EmptyScreen />
                 )
