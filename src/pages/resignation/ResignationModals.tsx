@@ -19,9 +19,9 @@ import SearchableEmployeeSelect from "../attendance/SearchableEmployeeSelect";
 import {
   LETTER_ACCEPT,
   addDays,
-  approvedLwd,
   errorText,
   fullDate,
+  noticeLwdOf,
   person,
   requestedLwd,
   shortDate,
@@ -70,19 +70,26 @@ export function PersonCard({ label, who, className }: { label: string; who?: Res
 }
 
 /** Figma notice strips (10px on 6px radius): amber (policy), red (employee's request), blue (info); green guidance (12px). */
-export const Note = ({ tone, children }: { tone: "amber" | "red" | "blue" | "green"; children: ReactNode }) => (
-  <p
-    className={cn(
-      "m-0 w-full rounded-[6px] px-3 py-2 text-[10px] leading-3 font-semibold",
-      tone === "amber" && "bg-[#fff7e8] text-[#8c641f]",
-      tone === "red" && "bg-[rgba(234,88,12,0.09)] text-[#d92d20]",
-      tone === "blue" && "bg-[#eaf2fc] font-normal text-wz-primary",
-      tone === "green" && "rounded-wz-md p-2.5 text-xs leading-[17px] font-normal text-[#086346] bg-[#e4f5eb]",
-    )}
-  >
-    {children}
-  </p>
-);
+export const Note = ({ tone, children }: { tone: "amber" | "red" | "blue" | "green" | "info"; children: ReactNode }) => {
+  // Figma has two note sizes: 10px semibold chips, and 12px regular guidance boxes (green / info).
+  const large = tone === "green" || tone === "info";
+  return (
+    <p
+      className={cn(
+        "m-0 w-full",
+        large ? "rounded-wz-md p-2.5 text-xs leading-[17px]" : "rounded-[6px] px-3 py-2 text-[10px] leading-3",
+        large || tone === "blue" ? "font-normal" : "font-semibold",
+        tone === "amber" && "bg-[#fff7e8] text-[#8c641f]",
+        tone === "red" && "bg-[rgba(234,88,12,0.09)] text-[#d92d20]",
+        tone === "blue" && "bg-[#eaf2fc] text-wz-primary",
+        tone === "green" && "bg-[#e4f5eb] text-[#086346]",
+        tone === "info" && "bg-[#eaf2fc] text-wz-primary",
+      )}
+    >
+      {children}
+    </p>
+  );
+};
 
 /**
  * Figma "Register Resignation Notice": employee (525:219154) and HR on someone's
@@ -309,13 +316,9 @@ export function ResignationDetailsModal({ id, onClose }: { id: string; onClose: 
               label="Attached File"
               value={r.resignationLetterUrl ? <FileLink id={r._id} type="resignationLetterUrl" name={fileName("resign_file")} /> : "-"}
             />
-            <Info label="Approved LWD" value={fullDate(approvedLwd(r))} />
+            <Info label="LWD as per Notice" value={fullDate(noticeLwdOf(r))} />
             <Info label="Reason Statement" value={r.reasonForLeaving || "-"} />
-            {r.status === "Rejected" ? (
-              <Info label="Rejection Reason" value={r.rejectionReason || "-"} />
-            ) : r.managerRemark ? (
-              <Info label="Manager Remark" value={r.managerRemark} />
-            ) : null}
+            {r.status === "Rejected" ? <Info label="Rejection Reason" value={r.rejectionReason || "-"} /> : null}
           </div>
         </section>
         {exitOpen ? (
@@ -341,7 +344,7 @@ export function ResignationDetailsModal({ id, onClose }: { id: string; onClose: 
         ) : null}
         <section className="flex flex-col gap-4">
           <SectionTitle>Files &amp; Other Details</SectionTitle>
-          <div className="grid grid-cols-2 gap-x-6 gap-y-4 max-md:grid-cols-1">
+          <div className="grid grid-cols-2 gap-x-6 gap-y-4 max-md:grid-cols-1 [&>*]:col-start-1">
             <Info label="Issued Experience letter" value={r.experienceLetter ? <FileLink id={r._id} type="experienceLetter" name={fileName("experience_letter")} /> : "-"} />
             <Info label="Issued Relieving letter" value={r.relievingLetter ? <FileLink id={r._id} type="relievingLetter" name={fileName("relieving_letter")} /> : "-"} />
             <Info label="F&F Statement" value={r.fnfDocumentUrl ? <FileLink id={r._id} type="fnfDocumentUrl" name={fileName("fnf_statement")} /> : "-"} />
@@ -379,6 +382,7 @@ export function DecisionDialog({ row, decision, onClose }: { row: Resignation; d
   return (
     <ConfirmDialog
       open
+      layout="form"
       tone={reject ? "destructive" : "success"}
       title={reject ? "Reject Resignation Request?" : "Approve Resignation Request?"}
       message={
@@ -391,11 +395,12 @@ export function DecisionDialog({ row, decision, onClose }: { row: Resignation; d
       onConfirm={() => void submit()}
       onClose={onClose}
     >
-      <div className="mt-3">
+      <div>
         <Field label={reject ? "Reason for Rejection" : "Reason for Approval"} required htmlFor="res-decision" error={error || undefined}>
           <TextArea
             id="res-decision"
             rows={3}
+            className="h-[70px] min-h-[70px]"
             maxLength={1000}
             value={reason}
             placeholder={reject ? "Enter rejection reason here" : "Enter approval reason here"}

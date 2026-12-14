@@ -77,7 +77,7 @@ export type Resignation = {
 /** mine: own requests · team: reportees (manager) · hr: HR sign-off (manager-approved onwards). */
 export type ResignationScope = "mine" | "team" | "hr";
 
-export type ResignationFilters = { status?: string; month?: string; search?: string };
+export type ResignationFilters = { type?: string; status?: string; month?: string; search?: string };
 
 export type ResignationPage = { rows: Resignation[]; total: number; pages: number };
 

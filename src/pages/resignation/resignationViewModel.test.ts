@@ -7,6 +7,7 @@ import {
   fullDate,
   monthChoices,
   nextStage,
+  noticeLwdOf,
   resignationAccess,
   statusBadge,
   validateRegister,
@@ -66,5 +67,20 @@ describe("resignation view model", () => {
     expect(m).toHaveLength(24);
     expect(m[0]).toEqual(["2026-12", "Dec 2026"]);
     expect(m[23]![0]).toBe("2025-01");
+  });
+});
+
+describe("noticeLwdOf", () => {
+  const base = { _id: "1", status: "Pending", submissionDate: "2026-12-14T08:00:00.000Z" } as unknown as Resignation;
+  it("adds the policy notice period to the IST submission day", () => {
+    expect(noticeLwdOf({ ...base, noticePeriodDays: 30 })).toBe("2027-01-13");
+  });
+  it("falls back to 30 days and prefers HR's confirmed figure", () => {
+    expect(noticeLwdOf(base)).toBe("2027-01-13");
+    expect(noticeLwdOf({ ...base, noticePeriodDays: 30, exitCycle: { hrConfirmation: { noticePeriodDays: 10 } } } as Resignation)).toBe("2026-12-24");
+  });
+  it("uses the IST day for a late-evening UTC submission", () => {
+    // 20:00 UTC on 14 Dec is 01:30 IST on 15 Dec.
+    expect(noticeLwdOf({ ...base, submissionDate: "2026-12-14T20:00:00.000Z", noticePeriodDays: 0 })).toBe("2026-12-15");
   });
 });

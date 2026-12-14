@@ -16,6 +16,7 @@ import {
   person,
   requestedLwd,
   todayIst,
+  submittedKey,
 } from "./resignationViewModel";
 
 type Step = ExitStage | "done";
@@ -262,9 +263,6 @@ function StageShell({ check, submit, children }: { check: () => string; submit: 
 
 const required = (pairs: [unknown, string][]) => pairs.find(([v]) => v === "" || v == null || v === false)?.[1] ?? "";
 
-const submittedKey = (r: Resignation) =>
-  new Date(r.submissionDate || r.createdAt || Date.now()).toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
-
 function HrConfirmationForm({ r, onSave }: FormProps) {
   const saved = r.exitCycle?.hrConfirmation;
   const [notice, setNotice] = useState(String(saved?.noticePeriodDays ?? r.noticePeriodDays ?? 30));
@@ -289,7 +287,7 @@ function HrConfirmationForm({ r, onSave }: FormProps) {
       submit={() => onSave({ noticePeriodDays: days, approvedLastWorkingDay: lwd, policyNotes: notes, validated })}
     >
       <Grid>
-        <Field label="Notice Period (days)" required htmlFor="ex-notice">
+        <Field label="Notice Period" required htmlFor="ex-notice">
           <Input id="ex-notice" type="number" min={0} max={365} step={1} inputMode="numeric" value={notice} onChange={(e) => setNotice(e.target.value)} />
         </Field>
         <Field label="Approved Last Working Date" required htmlFor="ex-lwd">
@@ -426,7 +424,7 @@ function SavedImage({ id, index, onRemove }: { id: string; index: number; onRemo
 }
 
 const Thumb = ({ src, onRemove }: { src: string; onRemove: () => void }) => (
-  <div className="relative size-20 overflow-hidden rounded-wz-md border border-wz-border bg-wz-neutral-50">
+  <div className="relative size-20 overflow-hidden rounded-xl border-[1.5px] border-dashed border-[#dee2e6] bg-wz-neutral-50">
     {src ? <img src={src} alt="Asset collection" className="size-full object-cover" /> : null}
     <button
       type="button"
@@ -517,8 +515,8 @@ function AssetsForm({ r, onSave }: FormProps) {
             <Thumb key={f.url} src={f.url} onRemove={() => setFiles((cur) => cur.filter((x) => x !== f))} />
           ))}
           {keep.length + files.length < MAX_IMAGES ? (
-            <label className="inline-flex size-20 cursor-pointer items-center justify-center rounded-wz-md border border-dashed border-[#c9d1dc] text-wz-heading hover:bg-wz-neutral-50">
-              <Plus size={20} aria-hidden />
+            <label className="inline-flex size-20 cursor-pointer items-center justify-center rounded-xl border-[1.5px] border-dashed border-[#dee2e6] text-wz-heading hover:bg-wz-neutral-50">
+              <Plus size={24} strokeWidth={1.5} aria-hidden />
               <input
                 type="file"
                 accept="image/png,image/jpeg"
@@ -632,7 +630,6 @@ function ExitInterviewForm({ r, onSave }: FormProps) {
         ) : null}
       </LetterRow>
       <LetterRow label="Relieving letter" on={relieving} onToggle={() => setRelieving((v) => !v)} />
-      <p className="m-0 text-[11px] text-wz-text-muted">Selected letters are generated and emailed the day after the last working day.</p>
     </StageShell>
   );
 }
@@ -677,11 +674,11 @@ function SettlementForm({ r, onSave }: FormProps) {
         <Field label="Recoveries" htmlFor="ex-st-rec">
           <Input id="ex-st-rec" type="number" min={0} inputMode="decimal" placeholder="Enter amount" value={recoveries} onChange={(e) => setRecoveries(e.target.value)} />
         </Field>
-        <Field label="Settlement Date" required htmlFor="ex-st-date" hint={lwd ? `On or after the last working date (${fullDate(lwd)})` : undefined}>
+        <Field label="Settlement Date" required htmlFor="ex-st-date">
           <Input id="ex-st-date" type="date" min={lwd || undefined} max={addDays(todayIst(), 365)} value={date} onChange={(e) => setDate(e.target.value)} />
         </Field>
       </Grid>
-      <Note tone="blue">Final payable amount, Calculated from dues − deductions − recoveries = {money(total)}</Note>
+      <Note tone="info">Final payable amount, Calculated from dues − deductions − recoveries = {money(total)}</Note>
       <Checkbox checked={verified} onChange={setVerified}>
         Finance has verified the settlement
       </Checkbox>

@@ -1,5 +1,5 @@
 import { useEffect, type ReactNode } from "react";
-import { Check, Info, Trash2 } from "lucide-react";
+import { Check, Info, Trash2, X } from "lucide-react";
 import { cn } from "../cn";
 
 export type ConfirmTone = "neutral" | "destructive" | "success";
@@ -16,6 +16,11 @@ export type ConfirmDialogProps = {
   onClose: () => void;
   /** Extra content under the message (inputs, errors). */
   children?: ReactNode;
+  /**
+   * "form" (Figma 525:184505 / 525:184508): 15px title, close button, children at
+   * full width below the header, equal-width buttons, no divider.
+   */
+  layout?: "default" | "form";
 };
 
 const TONE = {
@@ -40,7 +45,9 @@ export function ConfirmDialog({
   onConfirm,
   onClose,
   children,
+  layout = "default",
 }: ConfirmDialogProps) {
+  const form = layout === "form";
   const close = () => {
     if (!loading) onClose();
   };
@@ -58,8 +65,8 @@ export function ConfirmDialog({
   const t = TONE[tone];
   const Icon = t.icon;
   const btn = cn(
-    "inline-flex h-9 cursor-pointer items-center justify-center rounded-wz-md px-3 text-[15px] leading-[19px] font-semibold disabled:cursor-not-allowed disabled:opacity-60",
-    tone === "success" ? "min-w-[120px]" : "min-w-[100px]",
+    "inline-flex h-9 cursor-pointer items-center justify-center rounded-wz-md px-3 font-semibold disabled:cursor-not-allowed disabled:opacity-60",
+    form ? "flex-1 text-sm leading-5" : tone === "success" ? "min-w-[120px] text-[15px] leading-[19px]" : "min-w-[100px] text-[15px] leading-[19px]",
   );
 
   return (
@@ -75,7 +82,10 @@ export function ConfirmDialog({
         aria-modal="true"
         aria-labelledby="wz-confirm-title"
         aria-describedby="wz-confirm-body"
-        className="box-border w-full max-w-[420px] rounded-wz-xl border border-wz-border bg-white p-5 shadow-[0_20px_50px_rgba(15,23,42,0.18)]"
+        className={cn(
+          "box-border w-full max-w-[420px] rounded-wz-xl border border-wz-border bg-white p-5",
+          form ? "flex flex-col gap-4 shadow-[0_6px_9px_rgba(15,23,41,0.08)]" : "shadow-[0_20px_50px_rgba(15,23,42,0.18)]",
+        )}
       >
         <div className="flex gap-3">
           <span
@@ -89,7 +99,7 @@ export function ConfirmDialog({
           <div className="flex min-w-0 flex-1 flex-col gap-1">
             <h2
               id="wz-confirm-title"
-              className="m-0 text-lg leading-[22px] font-bold text-wz-heading"
+              className={cn("m-0 leading-[22px] text-wz-heading", form ? "text-[15px] font-semibold" : "text-lg font-bold")}
             >
               {title}
             </h2>
@@ -99,10 +109,22 @@ export function ConfirmDialog({
             >
               {message}
             </div>
-            {children}
+            {form ? null : children}
           </div>
+          {form ? (
+            <button
+              type="button"
+              aria-label="Close"
+              className="inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-wz-md border border-wz-border bg-wz-neutral-50 p-0 text-wz-heading"
+              disabled={loading}
+              onClick={onClose}
+            >
+              <X size={12} aria-hidden />
+            </button>
+          ) : null}
         </div>
-        <div className="mt-4 flex justify-end gap-4 border-t border-wz-border pt-3">
+        {form ? children : null}
+        <div className={cn("flex justify-end gap-4", form ? "" : "mt-4 border-t border-wz-border pt-3")}>
           <button
             type="button"
             className={cn(btn, "border border-wz-text-muted bg-white text-wz-text-muted hover:bg-wz-neutral-50")}
@@ -114,7 +136,7 @@ export function ConfirmDialog({
           <button
             type="button"
             autoFocus
-            className={cn(btn, "border-0 text-white", t.btn)}
+            className={cn(btn, "border border-transparent text-white", t.btn)}
             disabled={loading}
             onClick={onConfirm}
           >
