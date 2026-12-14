@@ -19,6 +19,7 @@ import OrganizationPage from "./pages/settings/OrganizationPage";
 import RegularizationPage from "./pages/regularization/RegularizationPage";
 import AdvanceLoanPage from "./pages/advance-loan/AdvanceLoanPage";
 import ExpensesPage from "./pages/expenses/ExpensesPage";
+import ResignationPage from "./pages/resignation/ResignationPage";
 import MyProfilePage from "./pages/profile/MyProfilePage";
 import NotificationsPage from "./pages/notifications/NotificationsPage";
 import CorrectionReviewPage from "./pages/corrections/CorrectionReviewPage";
@@ -99,6 +100,8 @@ function App() {
                   <AdvanceLoanPage />
                 ) : item.path === "/expenses" ? (
                   <ExpensesPage />
+                ) : item.path === "/resignation" ? (
+                  <ResignationPage />
                 ) : (
                   <EmptyScreen />
                 )
