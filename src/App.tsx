@@ -4,6 +4,8 @@ import LoginPage from "./auth/LoginPage";
 import ForgotPasswordPage from "./auth/ForgotPasswordPage";
 import AppLayout from "./layouts/AppLayout";
 import EmptyScreen from "./pages/EmptyScreen";
+import SupportPage from "./pages/support/SupportPage";
+import TicketDetailPage from "./pages/support/TicketDetailPage";
 import PayrollPage from "./pages/payroll/PayrollPage";
 import AttendancePage from "./pages/attendance/AttendancePage";
 import LeavePage from "./pages/leave/LeavePage";
@@ -78,6 +80,8 @@ function App() {
           <Route path="leave/policy" element={<LeavePolicyPage />} />
           <Route path="profile" element={<MyProfilePage />} />
           <Route path="notifications" element={<NotificationsPage />} />
+          <Route path="support" element={<SupportPage />} />
+          <Route path="support/:ticketId" element={<TicketDetailPage />} />
           <Route path="profile-corrections" element={<CorrectionReviewPage />} />
           <Route path="regularization/edit" element={<RegularizationEditPage />} />
           <Route path="regularization/settings" element={<RegularizationConfig />} />
