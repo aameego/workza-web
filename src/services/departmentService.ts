@@ -38,6 +38,8 @@ export type Department = {
   /** Wage-sheet-only service charge; does not affect pay or CTC. */
   includeServiceCharge?: boolean;
   monthlyServiceCharge?: number | null;
+  workLocation?: string | { _id: string; name?: string; isActive?: boolean } | null;
+  isActive?: boolean;
   /** Distinct employee designation titles in this department. */
   designationCount?: number;
   linkedDesignations?: LinkedDesignation[];
@@ -71,6 +73,7 @@ export type DepartmentPayload = {
   allowOutsideGeofence?: boolean;
   includeServiceCharge?: boolean;
   monthlyServiceCharge?: number | null;
+  workLocation?: string | null;
 };
 
 type DepartmentNameResponse =
