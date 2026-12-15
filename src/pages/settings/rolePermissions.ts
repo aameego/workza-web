@@ -72,6 +72,11 @@ export const ELEVATED_GROUPS: PermissionGroup[] = [
     ],
   },
   {
+    key: "assets",
+    label: "Assets",
+    perms: [{ key: "assets:manage", label: "Add / Edit / Assign / Return Assets" }],
+  },
+  {
     key: "attendance",
     label: "Attendance",
     perms: [

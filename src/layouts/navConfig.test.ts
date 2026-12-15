@@ -101,6 +101,6 @@ describe("intern sidebar (INT-FN-13)", () => {
       role: "Intern",
       permissions: ["dashboard:view", "attendance:view", "leave:view", "leave:apply", "documents:view", "settings:profile"],
     }).map((i) => i.label);
-    expect(items).toEqual(["Dashboard", "Attendance", "Leave", "Settings"]);
+    expect(items).toEqual(["Dashboard", "Attendance", "Leave", "Assets", "Settings"]);
   });
 });

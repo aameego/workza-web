@@ -61,7 +61,7 @@ export type LeaveMetricCard = {
   value: number | string;
   hint?: string;
   /** Colored hint pill under the KPI value (Figma). */
-  hintTone?: "blue" | "green" | "amber" | "red";
+  hintTone?: "blue" | "green" | "amber" | "red" | "purple";
   /** @deprecated left-border accent — Figma uses pill hints instead */
   accent?: string;
 };

@@ -10,6 +10,7 @@ import {
   Wallet,
   CreditCard,
   DoorOpen,
+  Package,
   BarChart3,
   Settings,
 } from "lucide-react";
@@ -35,6 +36,7 @@ export const APP_NAV_ITEMS: NavItem[] = [
   { label: "Expenses", path: "/expenses", icon: Wallet },
   { label: "Advance Loan", path: "/advance-loan", icon: CreditCard },
   { label: "Resignation", path: "/resignation", icon: DoorOpen },
+  { label: "Assets", path: "/assets", icon: Package },
   { label: "Reports", path: "/reports", icon: BarChart3 },
   { label: "Settings", path: "/settings", icon: Settings },
 ];
@@ -49,6 +51,9 @@ const NAV_PERMISSIONS: Record<string, string[]> = {
   "/reports": ["reports:view", "payroll:reports"],
 };
 
+/** Everyone sees these; the page itself decides what (e.g. Assets: only your own assets). */
+const ALWAYS_VISIBLE = new Set(["/assets"]);
+
 /** Sidebar items this user may see: Admin/HR get everything, others by role permissions. */
 export const navItemsFor = (
   user: { role?: string; permissions?: string[] } | null,
@@ -56,6 +61,7 @@ export const navItemsFor = (
   if (user?.role === "Admin" || user?.role === "HR") return APP_NAV_ITEMS;
   const perms = Array.isArray(user?.permissions) ? user.permissions : [];
   return APP_NAV_ITEMS.filter((item) => {
+    if (ALWAYS_VISIBLE.has(item.path)) return true;
     const needed = NAV_PERMISSIONS[item.path];
     if (needed) return needed.some((p) => perms.includes(p));
     // Self-service menus follow the role's module grants (e.g. Intern: attendance, leave,
@@ -81,6 +87,7 @@ export const navLabel = (item: NavItem, user: { role?: string; permissions?: str
 export const PAGE_TITLES: Record<string, string> = {
   "/dashboard": "Dashboard",
   "/departments": "Organization",
+  "/assets": "Assets",
   "/employees": "Employees",
   "/employees/new": "Add New Employee",
   "/employees/interns/new": "Add Intern",
