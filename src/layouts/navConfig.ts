@@ -26,7 +26,7 @@ export type NavItem = {
  */
 export const APP_NAV_ITEMS: NavItem[] = [
   { label: "Dashboard", path: "/dashboard", icon: LayoutDashboard },
-  { label: "Departments", path: "/departments", icon: Building2 },
+  { label: "Organization", path: "/departments", icon: Building2 },
   { label: "Employees", path: "/employees", icon: UserRoundCheck },
   { label: "Attendance", path: "/attendance", icon: Clock3 },
   { label: "Leave", path: "/leave", icon: CalendarHeart },
@@ -80,7 +80,7 @@ export const navLabel = (item: NavItem, user: { role?: string; permissions?: str
 
 export const PAGE_TITLES: Record<string, string> = {
   "/dashboard": "Dashboard",
-  "/departments": "Departments",
+  "/departments": "Organization",
   "/employees": "Employees",
   "/employees/new": "Add New Employee",
   "/employees/interns/new": "Add Intern",
