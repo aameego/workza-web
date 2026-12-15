@@ -109,9 +109,17 @@ export default function SearchableEmployeeSelect({
           if (disabled) return;
           const next = !open;
           if (next && rootRef.current) {
+            // Measure against the nearest scrolling box (a modal/sheet body clips the list), else the window.
             const r = rootRef.current.getBoundingClientRect();
-            const below = window.innerHeight - r.bottom;
-            setDropUp(below < 300 && r.top > below);
+            let box: { top: number; bottom: number } = { top: 0, bottom: window.innerHeight };
+            for (let el = rootRef.current.parentElement; el; el = el.parentElement) {
+              if (/(auto|scroll|hidden)/.test(getComputedStyle(el).overflowY)) {
+                box = el.getBoundingClientRect();
+                break;
+              }
+            }
+            const below = box.bottom - r.bottom;
+            setDropUp(below < 300 && r.top - box.top > below);
           }
           setOpen(next);
           if (next) fetchEmployees(searchTerm);

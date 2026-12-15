@@ -11,6 +11,7 @@ const hintToneClass: Record<string, string> = {
   green: "bg-[#ecfdf5] text-[#12b76a]",
   amber: "bg-[#fffbeb] text-[#f79009]",
   red: "bg-[rgba(234,88,12,0.09)] text-[#d92d20]",
+  purple: "bg-[#f4ebff] text-[#7a28d9]",
 };
 
 export default function LeaveMetrics({ metrics, className }: LeaveMetricsProps) {

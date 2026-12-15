@@ -16,6 +16,7 @@ import AddInternPage from "./pages/interns/AddInternPage";
 import EditInternPage from "./pages/interns/EditInternPage";
 import ViewInternPage from "./pages/interns/ViewInternPage";
 import OrgStructurePage from "./pages/departments/OrganizationPage";
+import AssetsPage from "./pages/assets/AssetsPage";
 import OrganizationPage from "./pages/settings/OrganizationPage";
 import RegularizationPage from "./pages/regularization/RegularizationPage";
 import AdvanceLoanPage from "./pages/advance-loan/AdvanceLoanPage";
@@ -93,6 +94,8 @@ function App() {
                   <LeavePage />
                 ) : item.path === "/departments" ? (
                   <OrgStructurePage />
+                ) : item.path === "/assets" ? (
+                  <AssetsPage />
                 ) : item.path === "/settings" ? (
                   <OrganizationPage />
                 ) : item.path === "/regularization" ? (
