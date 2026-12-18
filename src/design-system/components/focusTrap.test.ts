@@ -26,4 +26,17 @@ describe("trapTab", () => {
     trapTab(e, dialog);
     expect(e.defaultPrevented).toBe(false);
   });
+
+  it("skips display:none / hidden elements so Tab wraps to visible controls instead of leaking to body", () => {
+    document.body.innerHTML =
+      '<div id="d"><button id="a">a</button><button id="b">b</button><button id="h" style="display:none">hidden</button></div>';
+    const dialog = document.getElementById("d")!;
+    const a = document.getElementById("a")!;
+    const b = document.getElementById("b")!;
+    b.focus();
+    const e = tab();
+    trapTab(e, dialog);
+    expect(e.defaultPrevented).toBe(true);
+    expect(document.activeElement).toBe(a);
+  });
 });

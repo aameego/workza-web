@@ -1,9 +1,10 @@
 import { useState, type ReactNode } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { ArrowRight, Bell, CalendarDays, Clock, FileText, IndianRupee, MessageSquare, UserRound, Wallet } from "lucide-react";
-import { Button, MonthSelect, TabSwitcher, cn } from "../../design-system";
+import { Button, FilterSelect, TabSwitcher, cn } from "../../design-system";
+import { monthIndex, monthOptions } from "../../design-system/components/monthOptions";
 import { useInbox, useMarkRead } from "../../hooks/useNotifications";
-import type { InboxItem, NotificationCategory } from "../../services/notificationService";
+import { notificationActionLabel, type InboxItem, type NotificationCategory } from "../../services/notificationService";
 
 const TABS: { value: "all" | NotificationCategory; label: string }[] = [
   { value: "all", label: "All" },
@@ -33,13 +34,17 @@ const dayHeading = (d: Date) =>
   `${d.toLocaleDateString("en-GB", { day: "2-digit", month: "2-digit", year: "2-digit" })} . ${d.toLocaleDateString("en-GB", { weekday: "long" })}`;
 const timeOf = (d: Date) => d.toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" });
 
-/** Figma 359:54926 (web) / 359:58404 (mobile): the signed-in user's notification inbox. */
-export default function NotificationsPage() {
+/** Shared notifications list rendered both on /notifications and inside My Profile > Notification & Security. */
+export function NotificationsPanel() {
   const now = new Date();
   const [tab, setTab] = useState<(typeof TABS)[number]["value"]>("all");
-  const [ym, setYm] = useState({ year: now.getFullYear(), month: now.getMonth() + 1 });
-  const month = `${ym.year}-${String(ym.month).padStart(2, "0")}`;
-  const inbox = useInbox(tab, month);
+  const [unreadOnly, setUnreadOnly] = useState(false);
+  const [monthFilter, setMonthFilter] = useState<string>("all");
+  const ym =
+    monthFilter === "all"
+      ? { year: now.getFullYear(), month: now.getMonth() + 1 }
+      : { year: Number(monthFilter.split("-")[0]), month: Number(monthFilter.split("-")[1]) };
+  const inbox = useInbox(tab, monthFilter, unreadOnly);
   const markRead = useMarkRead();
   const navigate = useNavigate();
   const { vendorSlug } = useParams();
@@ -54,10 +59,7 @@ export default function NotificationsPage() {
     return acc;
   }, []);
 
-  const shiftMonth = (delta: number) => {
-    const d = new Date(ym.year, ym.month - 1 + delta, 1);
-    setYm({ year: d.getFullYear(), month: d.getMonth() + 1 });
-  };
+  const months = monthOptions(ym.year, ym.month, now, 0);
 
   const open = (n: InboxItem) => {
     if (!n.readAt) markRead.mutate(n._id);
@@ -71,18 +73,52 @@ export default function NotificationsPage() {
           <h2 className="m-0 text-lg leading-[1.5] font-bold text-wz-heading">Notifications</h2>
           <p className="m-0 text-[13px] leading-[1.6] text-wz-text-muted">Stay updated on important workforce activities, approvals and reminders.</p>
         </div>
-        {unread ? (
-          <Button variant="secondary" size="sm" disabled={markRead.isPending} onClick={() => markRead.mutate(undefined)}>
-            Mark all as read ({unread})
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            variant={unreadOnly ? "primary" : "secondary"}
+            size="sm"
+            onClick={() => {
+              setUnreadOnly((v) => !v);
+              if (!unreadOnly) setMonthFilter("all");
+            }}
+          >
+            {unreadOnly ? `Unread (${unread})` : `Unread only${unread ? ` (${unread})` : ""}`}
           </Button>
-        ) : null}
+          {unread ? (
+            <Button variant="secondary" size="sm" disabled={markRead.isPending} onClick={() => markRead.mutate(undefined)}>
+              Mark all as read ({unread})
+            </Button>
+          ) : null}
+        </div>
       </div>
 
       <div className="flex items-end justify-between gap-4 max-md:flex-col max-md:items-stretch">
         <div className="min-w-0 flex-1 overflow-x-auto">
           <TabSwitcher aria-label="Notification categories" items={TABS} value={tab} onChange={setTab} className="!flex-nowrap whitespace-nowrap" />
         </div>
-        <MonthSelect year={ym.year} month={ym.month} onShift={shiftMonth} aria-label="Notification month" />
+        <FilterSelect
+          aria-label="Notification month"
+          value={monthFilter === "all" ? "all" : String(monthIndex(ym.year, ym.month))}
+          onChange={(e) => {
+            const val = e.target.value;
+            if (val === "all") {
+              setMonthFilter("all");
+              return;
+            }
+            const idx = Number(val);
+            const yr = Math.floor(idx / 12);
+            const mo = (idx % 12) + 1;
+            setMonthFilter(`${yr}-${String(mo).padStart(2, "0")}`);
+          }}
+          icon={<CalendarDays size={12} aria-hidden className="shrink-0" />}
+        >
+          <option value="all">All months</option>
+          {months.map((o) => (
+            <option key={o.value} value={String(o.value)}>
+              {o.label}
+            </option>
+          ))}
+        </FilterSelect>
       </div>
 
       {inbox.isLoading ? (
@@ -90,7 +126,27 @@ export default function NotificationsPage() {
       ) : inbox.isError ? (
         <p className="m-0 py-8 text-center text-sm text-wz-error">Could not load your notifications.</p>
       ) : !items.length ? (
-        <p className="m-0 py-8 text-center text-sm text-wz-text-muted">No notifications for this month.</p>
+        <div className="flex flex-col items-center gap-3 py-8 text-center">
+          <p className="m-0 text-sm text-wz-text-muted">
+            {unreadOnly
+              ? "No unread notifications."
+              : monthFilter === "all"
+                ? "No notifications yet."
+                : "No notifications for this month."}
+          </p>
+          {monthFilter !== "all" && unread > 0 ? (
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => {
+                setMonthFilter("all");
+                setUnreadOnly(true);
+              }}
+            >
+              Show {unread} unread notification{unread === 1 ? "" : "s"}
+            </Button>
+          ) : null}
+        </div>
       ) : (
         groups.map(([day, rows]) => (
           <div key={day} className="flex flex-col gap-4">
@@ -99,25 +155,26 @@ export default function NotificationsPage() {
               {rows.map((n) => {
                 const look = LOOK[n.category] || LOOK.others;
                 const when = new Date(n.createdAt);
+                const cta = notificationActionLabel(n);
                 return (
                   <li key={n._id} className="flex items-center gap-5 border-b border-[#e5e7eb] bg-white p-5 last:border-b-0 max-md:items-start max-md:gap-3 max-md:p-4">
                     <span className={cn("flex size-11 shrink-0 items-center justify-center rounded-full", look.tone)} aria-hidden>
                       {look.icon}
                     </span>
                     <div className="flex min-w-0 flex-1 flex-col gap-2">
-                      <div className="flex min-w-0 items-center gap-2">
-                        <span className={cn("truncate text-sm text-wz-heading", n.readAt ? "font-medium" : "font-semibold")}>{n.title}</span>
-                        {n.readAt ? null : <span className="size-2 shrink-0 rounded-full bg-[#d92d20]" aria-label="Unread" />}
+                      <div className="flex min-w-0 items-start gap-2">
+                        <span className={cn("break-words text-sm text-wz-heading", n.readAt ? "font-medium" : "font-semibold")}>{n.title}</span>
+                        {n.readAt ? null : <span className="mt-1.5 size-2 shrink-0 rounded-full bg-[#d92d20]" aria-label="Unread" />}
                       </div>
                       {n.body ? <p className="m-0 text-[13px] leading-4 text-wz-text-muted">{n.body}</p> : null}
                       <span className="hidden text-xs text-wz-text-muted max-md:block">{timeOf(when)}</span>
                     </div>
                     <div className="flex shrink-0 items-center justify-end gap-6 max-md:hidden">
                       <span className="text-[13px] whitespace-nowrap text-wz-text-muted">{timeOf(when)}</span>
-                      <ActionLink label={n.path ? look.action : "Mark as read"} hidden={!n.path && Boolean(n.readAt)} onClick={() => open(n)} />
+                      <ActionLink label={cta} hidden={!n.path && Boolean(n.readAt)} onClick={() => open(n)} />
                     </div>
                     <div className="hidden max-md:block">
-                      <ActionLink label={n.path ? look.action : "Mark as read"} hidden={!n.path && Boolean(n.readAt)} onClick={() => open(n)} compact />
+                      <ActionLink label={cta} hidden={!n.path && Boolean(n.readAt)} onClick={() => open(n)} compact />
                     </div>
                   </li>
                 );
@@ -134,6 +191,11 @@ export default function NotificationsPage() {
       ) : null}
     </section>
   );
+}
+
+/** Figma 359:54926 (web) / 359:58404 (mobile): the signed-in user's notification inbox page. */
+export default function NotificationsPage() {
+  return <NotificationsPanel />;
 }
 
 function ActionLink({ label, onClick, hidden, compact }: { label: string; onClick: () => void; hidden?: boolean; compact?: boolean }) {

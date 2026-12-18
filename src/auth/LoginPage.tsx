@@ -36,10 +36,26 @@ export default function LoginPage() {
     const { name, value, type, checked } = e.target;
     const finalValue = name === "orgCode" ? value.toUpperCase() : value;
 
+    const editingCredential = name === "identifier" || name === "password" || name === "orgCode";
+    if (editingCredential && is2FA) {
+      setIs2FA(false);
+      setOtpSent(false);
+      setOtpEmail("");
+    }
+
     setFormData((prev) => ({
       ...prev,
+      ...(editingCredential && is2FA ? { otp: "" } : {}),
       [name]: type === "checkbox" ? checked : finalValue,
     }));
+  };
+
+  const resetTwoFactor = () => {
+    setIs2FA(false);
+    setOtpSent(false);
+    setOtpEmail("");
+    setError("");
+    setFormData((prev) => ({ ...prev, otp: "" }));
   };
 
   const signInReady = isSignInReady(formData, is2FA);
@@ -110,7 +126,6 @@ export default function LoginPage() {
             onChange={handleChange}
             placeholder="name@workza.com"
             required
-            disabled={is2FA}
             autoComplete="username"
           />
         </div>
@@ -126,7 +141,6 @@ export default function LoginPage() {
               onChange={handleChange}
               placeholder="Enter your password"
               required
-              disabled={is2FA}
               autoComplete="current-password"
             />
             <button
@@ -156,7 +170,6 @@ export default function LoginPage() {
             onChange={handleChange}
             placeholder="Enter your organisation code"
             required
-            disabled={is2FA}
             autoComplete="organization"
           />
           <span className="helper-text">
@@ -196,6 +209,13 @@ export default function LoginPage() {
             <span className="helper-text">
               Code sent to: <strong>{otpEmail}</strong>
             </span>
+            <button
+              type="button"
+              onClick={resetTwoFactor}
+              className="mt-1 w-fit border-0 bg-transparent p-0 text-xs font-medium text-wz-primary underline cursor-pointer"
+            >
+              Back / Change email or password
+            </button>
           </div>
         )}
 

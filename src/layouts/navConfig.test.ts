@@ -87,9 +87,12 @@ it("intern screens use Interns titles and crumbs", () => {
 it("hides admin menus from self-service roles (ATT-FN-08)", () => {
   const labels = (u: Parameters<typeof navItemsFor>[0]) => navItemsFor(u).map((i) => i.label);
   expect(labels({ role: "Employee", permissions: ["attendance:view"] })).not.toContain("Employees");
+  expect(labels({ role: "Employee", permissions: ["attendance:view", "settings:profile"] })).not.toContain("Settings");
+  expect(labels({ role: "Employee", permissions: [] })).not.toContain("Settings");
   expect(labels({ role: "Employee", permissions: [] })).not.toContain("Reports");
   expect(labels({ role: "Employee", permissions: [] })).toContain("Attendance");
   expect(labels({ role: "Manager", permissions: ["employees:view"] })).toContain("Employees");
+  expect(labels({ role: "HR" })).toContain("Profile Corrections");
   expect(labels({ role: "HR" })).toContain("Reports");
   expect(labels({ role: "HR" })).not.toContain("Recruitment");
   expect(labels({ role: "HR" })).not.toContain("Documents");

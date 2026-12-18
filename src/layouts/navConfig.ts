@@ -13,6 +13,7 @@ import {
   Package,
   BarChart3,
   Settings,
+  ClipboardCheck,
 } from "lucide-react";
 
 export type NavItem = {
@@ -29,6 +30,7 @@ export const APP_NAV_ITEMS: NavItem[] = [
   { label: "Dashboard", path: "/dashboard", icon: LayoutDashboard },
   { label: "Organization", path: "/departments", icon: Building2 },
   { label: "Employees", path: "/employees", icon: UserRoundCheck },
+  { label: "Profile Corrections", path: "/profile-corrections", icon: ClipboardCheck },
   { label: "Attendance", path: "/attendance", icon: Clock3 },
   { label: "Leave", path: "/leave", icon: CalendarHeart },
   { label: "Regularization", path: "/regularization", icon: ClipboardPen },
@@ -48,8 +50,11 @@ export const APP_NAV_ITEMS: NavItem[] = [
 const NAV_PERMISSIONS: Record<string, string[]> = {
   "/departments": ["departments:view", "departments:manage"],
   "/employees": ["employees:view", "employees:manage", "consultancy:view", "consultancy:manage"],
+  "/profile-corrections": ["employees:manage"],
   "/reports": ["reports:view", "payroll:reports"],
 };
+
+const ORG_SETTINGS_PERMISSIONS = ["settings:manage", "settings:org", "settings:roles", "settings:company"];
 
 /** Everyone sees these; the page itself decides what (e.g. Assets: only your own assets). */
 const ALWAYS_VISIBLE = new Set(["/assets"]);
@@ -64,6 +69,10 @@ export const navItemsFor = (
     if (ALWAYS_VISIBLE.has(item.path)) return true;
     const needed = NAV_PERMISSIONS[item.path];
     if (needed) return needed.some((p) => perms.includes(p));
+    // Figma PRF-FG-09: Employee sidebar hides org Settings unless granted admin settings access.
+    if (item.path === "/settings" && user?.role === "Employee") {
+      return perms.some((p) => ORG_SETTINGS_PERMISSIONS.includes(p));
+    }
     // Self-service menus follow the role's module grants (e.g. Intern: attendance, leave,
     // documents, settings only — INT-FN-13). Until permissions load, show them all.
     if (!perms.length) return true;

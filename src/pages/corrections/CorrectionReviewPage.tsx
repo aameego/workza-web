@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Button, TabSwitcher, TextArea, cn } from "../../design-system";
+import { Button, ConfirmDialog, TabSwitcher, TextArea, cn, showSuccessToast } from "../../design-system";
 import { useCorrectionsForReview, useDecideCorrection } from "../../hooks/useProfile";
 import type { CorrectionRequest, CorrectionStatus } from "../../services/profileService";
 import { RequestDetails } from "../profile/ProfileCorrections";
@@ -79,6 +79,7 @@ export default function CorrectionReviewPage() {
 function ReviewDialog({ r, onClose }: { r: CorrectionRequest; onClose: () => void }) {
   const decide = useDecideCorrection();
   const [rejecting, setRejecting] = useState(false);
+  const [confirmApprove, setConfirmApprove] = useState(false);
   const [note, setNote] = useState("");
   const [error, setError] = useState("");
 
@@ -90,52 +91,78 @@ function ReviewDialog({ r, onClose }: { r: CorrectionRequest; onClose: () => voi
     setError("");
     decide.mutate(
       { id: r._id, decision, note: note.trim() || undefined },
-      { onSuccess: onClose, onError: (e) => setError(apiMessage(e, "Could not save the decision.")) },
+      {
+        onSuccess: () => {
+          setConfirmApprove(false);
+          showSuccessToast(
+            decision === "approve"
+              ? "Correction request approved."
+              : "Correction request rejected.",
+          );
+          onClose();
+        },
+        onError: (e) => {
+          setConfirmApprove(false);
+          setError(apiMessage(e, "Could not save the decision."));
+        },
+      },
     );
   };
 
   if (r.status !== "Pending") return <RequestDetails r={r} onClose={onClose} />;
 
   return (
-    <RequestDetails
-      r={r}
-      onClose={onClose}
-      footer={
-        <div className="flex w-full flex-col gap-3">
-          {rejecting ? (
-            <TextArea
-              autoFocus
-              value={note}
-              onChange={(e) => setNote(e.target.value)}
-              placeholder="Tell the employee why (shown on their profile)"
-              aria-label="Rejection note"
-              invalid={Boolean(error)}
-            />
-          ) : null}
-          {error ? <p className="m-0 text-xs text-wz-error" role="alert">{error}</p> : null}
-          <div className="flex gap-3">
+    <>
+      <RequestDetails
+        r={r}
+        onClose={onClose}
+        footer={
+          <div className="flex w-full flex-col gap-3">
             {rejecting ? (
-              <>
-                <Button variant="secondary" className="flex-1" disabled={decide.isPending} onClick={() => setRejecting(false)}>
-                  Back
-                </Button>
-                <Button variant="destructive" className="flex-1" disabled={decide.isPending} onClick={() => submit("reject")}>
-                  Reject request
-                </Button>
-              </>
-            ) : (
-              <>
-                <Button variant="secondary" className="flex-1" disabled={decide.isPending} onClick={() => setRejecting(true)}>
-                  Reject
-                </Button>
-                <Button className="flex-1" disabled={decide.isPending} onClick={() => submit("approve")}>
-                  {decide.isPending ? "Saving…" : "Approve & update profile"}
-                </Button>
-              </>
-            )}
+              <TextArea
+                autoFocus
+                value={note}
+                onChange={(e) => setNote(e.target.value)}
+                placeholder="Tell the employee why (shown on their profile)"
+                aria-label="Rejection note"
+                invalid={Boolean(error)}
+              />
+            ) : null}
+            {error ? <p className="m-0 text-xs text-wz-error" role="alert">{error}</p> : null}
+            <div className="flex gap-3">
+              {rejecting ? (
+                <>
+                  <Button variant="secondary" className="flex-1" disabled={decide.isPending} onClick={() => setRejecting(false)}>
+                    Back
+                  </Button>
+                  <Button variant="destructive" className="flex-1" disabled={decide.isPending} onClick={() => submit("reject")}>
+                    Reject request
+                  </Button>
+                </>
+              ) : (
+                <>
+                  <Button variant="secondary" className="flex-1" disabled={decide.isPending} onClick={() => setRejecting(true)}>
+                    Reject
+                  </Button>
+                  <Button className="flex-1" disabled={decide.isPending} onClick={() => setConfirmApprove(true)}>
+                    {decide.isPending ? "Saving…" : "Approve & update profile"}
+                  </Button>
+                </>
+              )}
+            </div>
           </div>
-        </div>
-      }
-    />
+        }
+      />
+      <ConfirmDialog
+        open={confirmApprove}
+        title="Approve correction request?"
+        message={`This will update ${r.employee?.name || "this employee"}'s ${r.fieldLabel} to "${r.requestedValue}".`}
+        tone="success"
+        confirmLabel={decide.isPending ? "Saving…" : "Approve & update"}
+        loading={decide.isPending}
+        onConfirm={() => submit("approve")}
+        onClose={() => setConfirmApprove(false)}
+      />
+    </>
   );
 }

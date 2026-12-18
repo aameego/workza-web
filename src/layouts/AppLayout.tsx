@@ -7,7 +7,6 @@ import {
 } from "react-router-dom";
 import {
   ArrowLeft,
-  Bell,
   ChevronRight,
   ChevronDown,
   LogOut,
@@ -32,11 +31,13 @@ import {
 } from "./sessionUser";
 import { api } from "../lib/apiClient";
 import { useUnreadCount } from "../hooks/useNotifications";
+import { useCorrectionsForReview } from "../hooks/useProfile";
 import { clearAuthData, updateStoredUser } from "../lib/authStorage";
 import { toVendorSlug } from "../lib/vendorPath";
 import workzaLogo from "../assets/landing/workza-logo.png";
 import { Avatar, cn, IconButton, SuccessToastHost } from "../design-system";
 import HelpDeskButton from "../pages/support/HelpDeskButton";
+import NotificationBellPopover from "../pages/notifications/NotificationBellPopover";
 
 const sidebarToggleClass =
   "inline-flex size-[25px] shrink-0 cursor-pointer items-center justify-center rounded-wz-sm border-0 bg-transparent p-0 text-white hover:bg-white/10";
@@ -143,7 +144,12 @@ export default function AppLayout() {
   }, []);
 
   const unread = useUnreadCount().data ?? 0;
-  const bellLabel = unread ? `Notifications, ${unread} unread` : "Notifications";
+  const canReviewCorrections =
+    user?.role === "Admin" ||
+    user?.role === "HR" ||
+    Boolean(user?.permissions?.includes("employees:manage"));
+  const pendingCorrections =
+    useCorrectionsForReview("Pending", canReviewCorrections).data?.length ?? 0;
 
   const goTo = (path: string) => {
     navigate(`/${vendorCode}${path}`);
@@ -300,9 +306,16 @@ export default function AppLayout() {
                     />
                   ) : null}
                   <Icon size={18} />
-                  <span className={cn(collapsedDesktop && "hidden")}>
+                  <span className={cn("flex-1 truncate", collapsedDesktop && "hidden")}>
                     {navLabel(item, user)}
                   </span>
+                  {item.path === "/profile-corrections" &&
+                  pendingCorrections > 0 &&
+                  !collapsedDesktop ? (
+                    <span className="ml-auto inline-flex min-w-5 items-center justify-center rounded-full bg-[#d92d20] px-1.5 py-0.5 text-[10px] leading-none font-bold text-white">
+                      {pendingCorrections}
+                    </span>
+                  ) : null}
                 </button>
               );
             })}
@@ -339,25 +352,21 @@ export default function AppLayout() {
             <h1 className="m-0 min-w-0 flex-1 truncate text-lg leading-[22px] font-bold text-wz-heading">
               {pageTitle}
             </h1>
-            <button
-              type="button"
-              className="relative inline-flex size-4 shrink-0 cursor-pointer items-center justify-center border-0 bg-transparent p-0 text-wz-heading"
-              aria-label={bellLabel}
-              onClick={() => goTo("/notifications")}
-            >
-              <Bell size={16} strokeWidth={1.75} />
-              {unread ? <span className="absolute -top-0.5 -right-0.5 size-1.5 rounded-full bg-[#d92d20]" aria-hidden /> : null}
-            </button>
+            <NotificationBellPopover
+              unread={unread}
+              onViewAll={() => goTo("/notifications")}
+              onNavigate={(p) => goTo(p)}
+            />
             <div className="relative">
               <button
                 type="button"
-                className="inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-wz-full border-0 bg-wz-primary p-0 text-[11px] font-semibold text-white"
+                className="inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-wz-full border-0 bg-transparent p-0"
                 onClick={() => setProfileOpen((v) => !v)}
                 aria-expanded={profileOpen}
                 aria-haspopup="menu"
                 aria-label="Account menu"
               >
-                {initials}
+                <Avatar src={user?.photoDisplayUrl || undefined} initials={initials} size="xs" />
               </button>
               {profileOpen ? profileMenu : null}
             </div>
@@ -440,9 +449,11 @@ export default function AppLayout() {
           </div>
 
           <div className="flex items-center gap-wz-3">
-            <IconButton aria-label={bellLabel} showDot={unread > 0} onClick={() => goTo("/notifications")}>
-              <Bell size={16} strokeWidth={1.75} />
-            </IconButton>
+            <NotificationBellPopover
+              unread={unread}
+              onViewAll={() => goTo("/notifications")}
+              onNavigate={(p) => goTo(p)}
+            />
 
             <div className="relative">
               <button
@@ -453,7 +464,7 @@ export default function AppLayout() {
                 aria-expanded={profileOpen}
                 aria-haspopup="menu"
               >
-                <Avatar initials={initials} size="xs" />
+                <Avatar src={user?.photoDisplayUrl || undefined} initials={initials} size="xs" />
                 <span className="text-left max-[900px]:hidden">
                   <strong className="block text-[10px] font-semibold leading-[14px] text-wz-heading">
                     {displayName}

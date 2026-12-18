@@ -134,6 +134,10 @@ export const submittedKey = (r: Resignation) =>
 export const noticeLwdOf = (r: Resignation) =>
   addDays(submittedKey(r), r.exitCycle?.hrConfirmation?.noticePeriodDays ?? r.noticePeriodDays ?? 30);
 
+/** Policy-based notice LWD shown on Employee & Manager detail views alongside Approved LWD (REVAMP-B-176). */
+export const policyNoticeLwdOf = (r: Resignation) =>
+  addDays(submittedKey(r), r.policyNoticePeriodDays ?? r.noticePeriodDays ?? 30);
+
 /** HR's approved LWD once confirmed. */
 export const approvedLwd = (r: Resignation) =>
   hrConfirmed(r) || r.status === "Approved" || r.status === "Released" ? r.lastWorkingDay : undefined;
@@ -171,6 +175,15 @@ export const resignationAccess = (u: SessionUser | null) => {
     // is shown to the roles that manage people.
     hasTeam: Boolean(u?.employeeId) && (isHr || role === "Manager" || has(u, "resignation:manage")),
   };
+};
+
+/** Figma REVAMP-B-180: Admin/HR roles always keep the 3-tab strip visible (defaulting to HR Sign-off when unlinked). */
+export const visibleResignationScopes = (access: ReturnType<typeof resignationAccess>): ("mine" | "team" | "hr")[] => {
+  if (access.isHr) return ["mine", "team", "hr"];
+  const list: ("mine" | "team" | "hr")[] = [];
+  if (access.hasOwn) list.push("mine");
+  if (access.hasTeam) list.push("team");
+  return list;
 };
 
 export type RegisterForm = { employeeId: string; lastWorkingDay: string; reason: string; letter: File | null };

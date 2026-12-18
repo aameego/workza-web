@@ -112,6 +112,8 @@ function App() {
                   <ResignationPage />
                 ) : item.path === "/payroll" ? (
                   <PayrollPage />
+                ) : item.path === "/profile-corrections" ? (
+                  <CorrectionReviewPage />
                 ) : (
                   <EmptyScreen />
                 )

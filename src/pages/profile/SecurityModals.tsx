@@ -1,13 +1,54 @@
 import { useState } from "react";
 import { Button, Field, Input, showSuccessToast } from "../../design-system";
+import { EyeOffIcon, EyeOpenIcon } from "../../auth/authIcons";
 import { useChangePassword, useSetTwoFactor } from "../../hooks/useProfile";
 import { requestTwoFactorCode } from "../../services/profileService";
 import { EditDialog } from "./ProfileModals";
 import { apiMessage, validatePasswordChange } from "./profileViewModel";
 
+function PasswordInput({
+  id,
+  autoComplete,
+  value,
+  onChange,
+  show,
+  onToggle,
+}: {
+  id: string;
+  autoComplete: string;
+  value: string;
+  onChange: (e: React.ChangeEvent<HTMLInputElement>) => void;
+  show: boolean;
+  onToggle: () => void;
+}) {
+  return (
+    <div className="relative flex items-center">
+      <Input
+        id={id}
+        type={show ? "text" : "password"}
+        autoComplete={autoComplete}
+        placeholder="Enter here"
+        value={value}
+        onChange={onChange}
+        className="pr-10"
+      />
+      <button
+        type="button"
+        onClick={onToggle}
+        aria-label={show ? "Hide password" : "Show password"}
+        aria-pressed={show}
+        className="absolute right-2.5 inline-flex cursor-pointer items-center justify-center border-0 bg-transparent p-1 text-wz-text-muted hover:text-wz-heading"
+      >
+        {show ? <EyeOpenIcon /> : <EyeOffIcon />}
+      </button>
+    </div>
+  );
+}
+
 /** Figma 359:44593 (web) / 359:58677 (mobile sheet). */
 export function ChangePasswordModal({ onClose }: { onClose: () => void }) {
   const [f, setF] = useState({ currentPassword: "", newPassword: "", confirmPassword: "" });
+  const [show, setShow] = useState({ current: false, next: false, confirm: false });
   const [error, setError] = useState("");
   const mutation = useChangePassword();
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement>) => setF({ ...f, [k]: e.target.value });
@@ -35,13 +76,34 @@ export function ChangePasswordModal({ onClose }: { onClose: () => void }) {
       onClose={onClose}
     >
       <Field label="Current Password" required htmlFor="pw-current">
-        <Input id="pw-current" type="password" autoComplete="current-password" placeholder="Enter here" value={f.currentPassword} onChange={set("currentPassword")} />
+        <PasswordInput
+          id="pw-current"
+          autoComplete="current-password"
+          value={f.currentPassword}
+          onChange={set("currentPassword")}
+          show={show.current}
+          onToggle={() => setShow((s) => ({ ...s, current: !s.current }))}
+        />
       </Field>
       <Field label="New Password" required htmlFor="pw-new">
-        <Input id="pw-new" type="password" autoComplete="new-password" placeholder="Enter here" value={f.newPassword} onChange={set("newPassword")} />
+        <PasswordInput
+          id="pw-new"
+          autoComplete="new-password"
+          value={f.newPassword}
+          onChange={set("newPassword")}
+          show={show.next}
+          onToggle={() => setShow((s) => ({ ...s, next: !s.next }))}
+        />
       </Field>
       <Field label="Confirm Password" required htmlFor="pw-confirm">
-        <Input id="pw-confirm" type="password" autoComplete="new-password" placeholder="Enter here" value={f.confirmPassword} onChange={set("confirmPassword")} />
+        <PasswordInput
+          id="pw-confirm"
+          autoComplete="new-password"
+          value={f.confirmPassword}
+          onChange={set("confirmPassword")}
+          show={show.confirm}
+          onToggle={() => setShow((s) => ({ ...s, confirm: !s.confirm }))}
+        />
       </Field>
     </EditDialog>
   );
@@ -50,6 +112,7 @@ export function ChangePasswordModal({ onClose }: { onClose: () => void }) {
 /** 2FA by emailed code (no Figma dialog; follows the Change Password layout). */
 export function TwoFactorModal({ enabled, email, onClose }: { enabled: boolean; email: string; onClose: () => void }) {
   const [value, setValue] = useState("");
+  const [showPw, setShowPw] = useState(false);
   const [sent, setSent] = useState(false);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState("");
@@ -94,7 +157,14 @@ export function TwoFactorModal({ enabled, email, onClose }: { enabled: boolean; 
         onClose={onClose}
       >
         <Field label="Password" required htmlFor="tfa-password">
-          <Input id="tfa-password" type="password" autoComplete="current-password" placeholder="Enter here" value={value} onChange={(e) => setValue(e.target.value)} />
+          <PasswordInput
+            id="tfa-password"
+            autoComplete="current-password"
+            value={value}
+            onChange={(e) => setValue(e.target.value)}
+            show={showPw}
+            onToggle={() => setShowPw((v) => !v)}
+          />
         </Field>
       </EditDialog>
     );

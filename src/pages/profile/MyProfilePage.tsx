@@ -1,6 +1,6 @@
 import { useRef, useState, type ReactNode } from "react";
-import { ChevronRight, Lock, ShieldCheck } from "lucide-react";
-import { Avatar, Button, cn, showSuccessToast } from "../../design-system";
+import { ArrowLeft, ChevronRight, Lock, ShieldCheck } from "lucide-react";
+import { Avatar, Badge, Button, TabSwitcher, cn, showSuccessToast } from "../../design-system";
 import { ApiError } from "../../lib/apiClient";
 import {
   useMyCorrections,
@@ -12,6 +12,10 @@ import {
 import type { CorrectionSection, MyProfile } from "../../services/profileService";
 import { PAY_TYPE_OPTIONS } from "../employees/employeeForm";
 import { FAMILY_COVERAGE_OPTIONS } from "../employees/familyMembers";
+import { effectiveEmploymentStatus, probationEndsLabel } from "../employees/employeeListHelpers";
+import { maskAadhaar, maskAccountNumber } from "../employees/employeeViewFormat";
+import EmployeeDocumentsPanel from "../employees/EmployeeDocumentsPanel";
+import { NotificationsPanel } from "../notifications/NotificationsPage";
 import ProfileCorrections from "./ProfileCorrections";
 import { CorrectionModal, EducationModal, FamilyModal, PersonalModal } from "./ProfileModals";
 import { ChangePasswordModal, TwoFactorModal } from "./SecurityModals";
@@ -21,16 +25,16 @@ import {
   NOT_CONFIGURED,
   NOT_PROVIDED,
   NOTIFICATION_PREFS,
-  PROFILE_SECTIONS,
   fmtDate,
   fmtMoney,
+  formatPhoneDisplay,
   orText,
   salaryMethod,
-  sectionGroup,
-  type SectionId,
 } from "./profileViewModel";
 
 type Dialog = "personal" | "family" | "education" | "password" | "twofactor" | CorrectionSection | null;
+type TopTab = "profile" | "security";
+type ProfileSubTab = "overview" | "documents" | "salary";
 type Row = [string, string];
 
 const initialsOf = (name: string) =>
@@ -43,48 +47,121 @@ const initialsOf = (name: string) =>
 
 const coverageLabel = (v: string) => FAMILY_COVERAGE_OPTIONS.find((o) => o.value === v)?.label || orText(v);
 
+const displayIdentityField = (key: string, value: string): string => {
+  if (!value || !String(value).trim()) return NOT_PROVIDED;
+  if (key === "aadhaarNumber") return maskAadhaar(value);
+  return orText(value);
+};
+
+const displayBankField = (key: string, value: string): string => {
+  if (!value || !String(value).trim()) return NOT_PROVIDED;
+  if (key === "accountNumber") return maskAccountNumber(value);
+  return orText(value);
+};
+
 /**
- * Figma "Workza — My Profile" (359:60445 web, 359:62091 mobile): summary card,
- * section nav + section cards, edit dialogs, and My correction requests (359:60766).
+ * Figma Workza — My Profile:
+ * - Two top tabs: "Profile" and "Notification & Security" (PRF-FG-01)
+ * - Profile header card with Name (Code), Active & Probation badges, Edit Profile & Correction Requests buttons (PRF-FG-02)
+ * - Profile sub-tabs: Overview / Documents / Salary Structure with two-column Overview layout (PRF-FG-03)
+ * - Masked Aadhaar XXXX-XXXX-9812 and +91 XXXXX XXXXX phone formatting (PRF-FG-04)
+ * - 3-col Notification Preferences beside Security card + Notifications list inside Notification & Security tab (PRF-FG-05, NTF-FG-06)
  */
 export default function MyProfilePage() {
-  const [tab, setTab] = useState<"profile" | "corrections">("profile");
+  const [tab, setTab] = useState<TopTab>("profile");
+  const [showCorrections, setShowCorrections] = useState(false);
+  const [dialog, setDialog] = useState<Dialog>(null);
   const profile = useMyProfile();
   const corrections = useMyCorrections();
   const pending = (corrections.data || []).filter((c) => c.status === "Pending").length;
 
+  const closeDialog = () => setDialog(null);
+
   return (
     <div className="flex flex-col gap-5 max-md:gap-4">
-      <div className="flex gap-3 max-md:flex-col">
-        <Button size="lg" variant={tab === "profile" ? "primary" : "secondary"} className="min-w-[180px]" onClick={() => setTab("profile")}>
-          {tab === "profile" ? "My Profile" : "Back to My Profile"}
-        </Button>
-        <Button size="lg" variant={tab === "corrections" ? "primary" : "secondary"} className="min-w-[220px]" onClick={() => setTab("corrections")}>
-          My correction requests
-        </Button>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <TabSwitcher
+          aria-label="Profile sections"
+          value={tab}
+          onChange={(next) => {
+            setTab(next);
+            setShowCorrections(false);
+          }}
+          items={[
+            { value: "profile", label: "Profile" },
+            { value: "security", label: "Notification & Security" },
+          ]}
+        />
+        {showCorrections ? (
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => setShowCorrections(false)}
+          >
+            <ArrowLeft size={14} aria-hidden />
+            Back to Profile
+          </Button>
+        ) : null}
       </div>
 
-      {tab === "corrections" ? (
-        <ProfileCorrections query={corrections} />
-      ) : profile.isLoading ? (
+      {profile.isLoading ? (
         <p className="m-0 text-sm text-wz-text-muted">Loading your profile…</p>
       ) : profile.isError || !profile.data ? (
         <p className="m-0 text-sm text-wz-error">Could not load your profile.</p>
+      ) : showCorrections ? (
+        <ProfileCorrections query={corrections} />
+      ) : tab === "security" ? (
+        <NotificationAndSecurityTab
+          profile={profile.data}
+          onOpenPassword={() => setDialog("password")}
+          onOpenTwoFactor={() => setDialog("twofactor")}
+        />
       ) : (
-        <ProfileView p={profile.data} pending={pending} onShowCorrections={() => setTab("corrections")} />
+        <ProfileTabView
+          p={profile.data}
+          pending={pending}
+          onOpenDialog={setDialog}
+          onShowCorrections={() => setShowCorrections(true)}
+        />
       )}
+
+      {profile.data ? (
+        <>
+          {dialog === "personal" ? <PersonalModal profile={profile.data} onClose={closeDialog} /> : null}
+          {dialog === "family" ? <FamilyModal profile={profile.data} onClose={closeDialog} /> : null}
+          {dialog === "education" ? <EducationModal profile={profile.data} onClose={closeDialog} /> : null}
+          {dialog === "password" ? <ChangePasswordModal onClose={closeDialog} /> : null}
+          {dialog === "twofactor" ? (
+            <TwoFactorModal enabled={profile.data.security.twoFactor} email={profile.data.email} onClose={closeDialog} />
+          ) : null}
+          {dialog === "identity" || dialog === "bank" ? (
+            <CorrectionModal
+              profile={profile.data}
+              section={dialog}
+              onClose={closeDialog}
+              onSent={() => setShowCorrections(true)}
+            />
+          ) : null}
+        </>
+      ) : null}
     </div>
   );
 }
 
-function ProfileView({ p, pending, onShowCorrections }: { p: MyProfile; pending: number; onShowCorrections: () => void }) {
-  const [dialog, setDialog] = useState<Dialog>(null);
-  const [view, setView] = useState<SectionId>("personal");
-  const group = sectionGroup(view);
-  const shows = (id: SectionId) => !group || group.includes(id);
+function ProfileTabView({
+  p,
+  pending,
+  onOpenDialog,
+  onShowCorrections,
+}: {
+  p: MyProfile;
+  pending: number;
+  onOpenDialog: (d: Dialog) => void;
+  onShowCorrections: () => void;
+}) {
+  const [subTab, setSubTab] = useState<ProfileSubTab>("overview");
   const photoInput = useRef<HTMLInputElement>(null);
   const photo = useUploadProfilePhoto();
-  const close = () => setDialog(null);
 
   const changePhoto = async (file?: File) => {
     if (!file) return;
@@ -96,290 +173,397 @@ function ProfileView({ p, pending, onShowCorrections }: { p: MyProfile; pending:
     }
   };
 
-  const goTo = (id: SectionId) => {
-    setView(id);
-    window.scrollTo({ top: 0 });
-  };
+  const effStatus = effectiveEmploymentStatus({
+    employmentStatus: p.employmentStatus ?? undefined,
+    probationEndDate: p.probationEndDate,
+  });
+  const probLabel = probationEndsLabel({
+    _id: p.employeeId || "",
+    name: p.name,
+    employmentStatus: p.employmentStatus ?? undefined,
+    probationEndDate: p.probationEndDate,
+  } as Parameters<typeof probationEndsLabel>[0]);
+
+  const personalRows: Row[] = [
+    ["Full Name", orText(p.name)],
+    ["Email Address", orText(p.email)],
+    ["Phone Number", p.phone ? formatPhoneDisplay(p.phone) : NOT_PROVIDED],
+    ["Date of Birth", fmtDate(p.dob)],
+    ["Permanent Address", orText(p.permanentAddress)],
+  ];
+
+  const familyRows: Row[] = [
+    ["Father / Husband Name", orText(p.family.fatherHusbandName)],
+    ["Relationship with Member", orText(p.family.relationWithMember)],
+    ["Gender", orText(p.family.gender)],
+    ["Nationality", orText(p.family.nationality)],
+    ["Marital Status", orText(p.family.maritalStatus)],
+    ["Blood Group", orText(p.bloodGroup)],
+    ["Emergency Contact Name", orText(p.family.emergencyContactName)],
+    ["Emergency Contact Number", p.emergencyContact ? formatPhoneDisplay(p.emergencyContact) : NOT_PROVIDED],
+  ];
+
+  const memberRows: Row[] = p.familyMembers.length
+    ? p.familyMembers.flatMap((m, i): Row[] => [
+        [`Family Member ${i + 1} Name`, orText(m.name)],
+        ["Relationship with Member", orText(m.relation)],
+        ["Member Date of Birth", fmtDate(m.dob)],
+        ["Covered Under", m.coverage ? coverageLabel(m.coverage) : NOT_PROVIDED],
+      ])
+    : [["Members", "No family members added"]];
+
+  const educationRows: Row[] = p.education.length
+    ? p.education.flatMap((e, i): Row[] => {
+        const n = p.education.length > 1 ? ` · ${i + 1}` : "";
+        return [
+          [`Qualification Level${n}`, orText(e.level)],
+          [`Degree / Course Name${n}`, orText(e.degree)],
+          [`School / University Name${n}`, orText(e.institute)],
+          [`Location${n}`, orText(e.location)],
+          [`Year of Passing${n}`, orText(e.yearOfPassing)],
+          [`Percentage / CGPA${n}`, orText(e.score)],
+        ];
+      })
+    : [["Qualifications", "No education entries added"]];
+
+  const employmentRows: Row[] = [
+    ["Employee ID", orText(p.employeeCode)],
+    ["Department", orText(p.department, NOT_ASSIGNED)],
+    ["Designation", orText(p.designation, NOT_ASSIGNED)],
+    ["Work Location", orText(p.location, NOT_ASSIGNED)],
+    ["Reporting Manager", orText(p.reportingManager?.name, NOT_ASSIGNED)],
+    ["People Manager", orText(p.peopleManager, NOT_ASSIGNED)],
+    ["Date of Joining", fmtDate(p.dateOfJoining)],
+    ["Client", orText(p.employment.client, NOT_ASSIGNED)],
+    ["Probation End Date", fmtDate(p.probationEndDate)],
+    ["Relieving Date", fmtDate(p.employment.relievingDate)],
+    ["Pay Type", orText(PAY_TYPE_OPTIONS.find((o) => o.value === p.employment.payType)?.label || p.employment.payType, NOT_CONFIGURED)],
+    ["Assignment", orText(p.employment.assignment, NOT_ASSIGNED)],
+    ["Employment Status", effStatus === "probation" ? "Probation" : orText(effStatus || p.employmentStatus)],
+    ["Payroll Cadence", orText(p.employment.payrollCadence, NOT_CONFIGURED)],
+    ["Login Role", orText(p.appAccess.role)],
+  ];
+
+  const identityRows: Row[] = CORRECTION_FIELDS.identity.map(([k, label]): Row => [
+    label,
+    displayIdentityField(k, p.identity[k] || ""),
+  ]);
+
+  const bankRows: Row[] = CORRECTION_FIELDS.bank.map(([k, label]): Row => [
+    label,
+    displayBankField(k, p.bank[k] || ""),
+  ]);
 
   const s = p.salary;
-  const sections: { id: SectionId; title: string; tag: "self" | "hr" | "correction"; rows: Row[]; note?: string; action?: [string, Dialog] }[] = [
-    {
-      id: "personal",
-      title: "Personal details",
-      tag: "self",
-      rows: [
-        ["Full Name", orText(p.name)],
-        ["Email Address", orText(p.email)],
-        ["Phone Number", orText(p.phone)],
-        ["Date of Birth", fmtDate(p.dob)],
-      ],
-      action: ["Edit personal details", "personal"],
-    },
-    {
-      id: "organization",
-      title: "Organization & role",
-      tag: "hr",
-      rows: [
-        ["Employee Code", orText(p.employeeCode)],
-        ["Department", orText(p.department, NOT_ASSIGNED)],
-        ["Designation", orText(p.designation, NOT_ASSIGNED)],
-        ["Work Location", orText(p.location, NOT_ASSIGNED)],
-        ["Reporting Manager", orText(p.reportingManager?.name, NOT_ASSIGNED)],
-        ["People Manager", orText(p.peopleManager, NOT_ASSIGNED)],
-        ["Date of Joining", fmtDate(p.dateOfJoining)],
-      ],
-    },
-    {
-      id: "family",
-      title: "Family & personal",
-      tag: "self",
-      rows: [
-        ["Father / Husband Name", orText(p.family.fatherHusbandName)],
-        ["Relationship with Member", orText(p.family.relationWithMember)],
-        ["Gender", orText(p.family.gender)],
-        ["Nationality", orText(p.family.nationality)],
-        ["Marital Status", orText(p.family.maritalStatus)],
-        ["Blood Group", orText(p.bloodGroup)],
-        ["Emergency Contact Name", orText(p.family.emergencyContactName)],
-        ["Emergency Contact Number", orText(p.emergencyContact)],
-      ],
-      action: ["Edit family details", "family"],
-    },
-    {
-      id: "members",
-      title: "Family Members (ESIC / Medical)",
-      tag: "self",
-      rows: (p.familyMembers.length ? p.familyMembers : [{ name: "", relation: "", dob: "", coverage: "" }]).flatMap(
-        (m, i): Row[] => [
-          [`Family Member ${i + 1} Name`, orText(m.name)],
-          ["Relationship with Member", orText(m.relation)],
-          ["Member Date of Birth", fmtDate(m.dob)],
-          ["Covered Under", m.coverage ? coverageLabel(m.coverage) : orText("")],
-        ],
-      ),
-      action: ["Edit family members", "family"],
-    },
-    {
-      id: "address",
-      title: "Address",
-      tag: "self",
-      rows: [["Permanent Address", orText(p.permanentAddress)]],
-      action: ["Edit address", "personal"],
-    },
-    {
-      id: "identity",
-      title: "Identity & Compliance",
-      tag: "correction",
-      rows: CORRECTION_FIELDS.identity.map(([k, label]): Row => [label, orText(p.identity[k])]),
-      note: "Submit the specific field, corrected value, reason and supporting document. HR reviews every change.",
-      action: ["Request identity correction", "identity"],
-    },
-    {
-      id: "bank",
-      title: "Bank Details",
-      tag: "correction",
-      rows: CORRECTION_FIELDS.bank.map(([k, label]): Row => [label, orText(p.bank[k])]),
-      action: ["Request bank correction", "bank"],
-    },
-    {
-      id: "education",
-      title: "Education",
-      tag: "self",
-      rows: (p.education.length ? p.education : [null]).flatMap((e, i): Row[] => {
-        const n = ` · ${i + 1}`;
-        return [
-          [`Qualification Level${n}`, orText(e?.level)],
-          [`Degree/ Course Name${n}`, orText(e?.degree)],
-          [`School/ University Name${n}`, orText(e?.institute)],
-          [`Location${n}`, orText(e?.location)],
-          [`Year of Passing${n}`, orText(e?.yearOfPassing)],
-          [`Percentage / CGPA${n}`, orText(e?.score)],
-        ];
-      }),
-      action: ["Edit education", "education"],
-    },
-    {
-      id: "employment",
-      title: "Employment",
-      tag: "hr",
-      rows: [
-        ["Client", orText(p.employment.client, NOT_ASSIGNED)],
-        ["Probation End Date", fmtDate(p.probationEndDate)],
-        ["Relieving Date", fmtDate(p.employment.relievingDate)],
-        ["Pay Type", orText(PAY_TYPE_OPTIONS.find((o) => o.value === p.employment.payType)?.label || p.employment.payType, NOT_CONFIGURED)],
-        ["Assignment", orText(p.employment.assignment, NOT_ASSIGNED)],
-        ["Employment Status", orText(p.employmentStatus)],
-        ["Payroll Cadence", orText(p.employment.payrollCadence, NOT_CONFIGURED)],
-      ],
-    },
-    {
-      id: "access",
-      title: "App Access",
-      tag: "hr",
-      rows: [
-        ["App Login", "Managed by HR"],
-        ["Login Role", orText(p.appAccess.role)],
-        ["Password", "Never displayed — manage in Security"],
-      ],
-      note: "Login roles and access are set by HR. Passwords are never shown in your profile.",
-    },
-    {
-      id: "salary",
-      title: "Salary Structure",
-      tag: "hr",
-      rows: [
-        ["Monthly CTC", fmtMoney(s ? s.ctcAnnual / 12 : 0)],
-        ["Daily Wage", fmtMoney(s?.dailyWage)],
-        ["Salary setup method", salaryMethod(s)],
-        ["Structure Template", orText(s?.templateName, NOT_CONFIGURED)],
-        ["Salary Components", s?.components.length ? s.components.join(", ") : NOT_CONFIGURED],
-      ],
-      note: "Salary is configured by HR using a structure template or selected components. Contact HR for changes.",
-    },
-  ];
+  const selfEditableAllowed = (requiresEmp = false) => !requiresEmp || Boolean(p.employeeId);
 
   return (
     <div className="flex flex-col gap-5 max-md:gap-4">
-      {/* Summary card (hidden in the single-section "details" views) */}
-      {group ? null : (
-      <section className="flex flex-col gap-4 rounded-wz-md border border-wz-border bg-white p-5 max-md:p-4">
-        <div className="flex items-start gap-5 max-md:flex-col">
-          <Avatar size="lg" src={p.photoDisplayUrl || undefined} initials={initialsOf(p.name)} alt={p.name} className="!size-20 !text-xl" />
-          <div className="flex min-w-0 flex-col gap-1">
-            <h2 className="m-0 text-[22px] leading-[33px] font-semibold break-words text-wz-heading">{p.name}</h2>
-            <span className="text-[13px] break-all text-wz-text-muted">{orText(p.email)}</span>
-            <span className="text-[13px] font-semibold text-wz-primary">
-              {p.role} · {p.department || "Department not assigned"}
+      {/* Figma PRF-FG-02 Header Card */}
+      <section className="flex items-center justify-between gap-4 rounded-wz-xl border border-wz-border bg-white p-5 max-md:flex-col max-md:items-stretch max-md:p-4">
+        <div className="flex items-center gap-4 max-md:items-start">
+          <div className="relative shrink-0">
+            <Avatar
+              size="lg"
+              src={p.photoDisplayUrl || undefined}
+              initials={initialsOf(p.name)}
+              alt={p.name}
+              className="!size-20 !text-xl"
+            />
+            <button
+              type="button"
+              disabled={photo.isPending}
+              onClick={() => photoInput.current?.click()}
+              className="mt-1.5 block w-full cursor-pointer border-0 bg-transparent p-0 text-center text-[11px] font-semibold text-wz-primary hover:underline"
+            >
+              {photo.isPending ? "Uploading…" : "Change Photo"}
+            </button>
+            <input
+              ref={photoInput}
+              type="file"
+              accept="image/png,image/jpeg"
+              hidden
+              onChange={(e) => {
+                void changePhoto(e.target.files?.[0]);
+                e.target.value = "";
+              }}
+            />
+          </div>
+
+          <div className="flex min-w-0 flex-col gap-1.5">
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="m-0 text-xl leading-7 font-bold break-words text-wz-heading">
+                {p.employeeCode ? `${p.name} (${p.employeeCode})` : p.name}
+              </h2>
+              <Badge status="success" size="md">Active</Badge>
+              {effStatus === "probation" ? (
+                <Badge status="info" size="md" title={probLabel || undefined}>
+                  Probation{probLabel ? ` · ${probLabel}` : ""}
+                </Badge>
+              ) : null}
+            </div>
+            <span className="text-[13px] font-medium text-wz-primary">
+              {p.designation || p.role} · {p.department || "Department not assigned"}
+              {p.location ? ` · ${p.location}` : ""}
+            </span>
+            <span className="text-[13px] break-all text-wz-text-muted">
+              {orText(p.email)}
+              {p.phone ? ` · ${formatPhoneDisplay(p.phone)}` : ""}
             </span>
           </div>
         </div>
-        <p className="m-0 text-[13px] leading-5 text-wz-text-muted">
-          Update your personal, family, address and education details. Employment, role and salary are view only; request identity or bank corrections from HR.
-        </p>
-        <div className="flex flex-wrap gap-3 max-md:flex-col">
-          <Button size="lg" className="min-w-[160px]" onClick={() => setDialog("personal")}>
-            Edit profile
+
+        <div className="flex shrink-0 flex-wrap items-center gap-2.5 max-md:w-full">
+          <Button size="md" onClick={() => onOpenDialog("personal")}>
+            Edit Profile
           </Button>
-          <Button size="lg" variant="secondary" className="min-w-[160px]" disabled={photo.isPending} onClick={() => photoInput.current?.click()}>
-            {photo.isPending ? "Uploading…" : "Change Photo"}
+          <Button size="md" variant="secondary" onClick={onShowCorrections}>
+            Correction Requests{pending ? ` (${pending})` : ""}
           </Button>
-          <input
-            ref={photoInput}
-            type="file"
-            accept="image/png,image/jpeg"
-            hidden
-            onChange={(e) => {
-              void changePhoto(e.target.files?.[0]);
-              e.target.value = "";
-            }}
-          />
-          {pending ? (
-            <Button size="lg" variant="secondary" className="min-w-[220px]" onClick={onShowCorrections}>
-              {pending} pending correction{pending === 1 ? "" : "s"}
-            </Button>
-          ) : null}
         </div>
       </section>
-      )}
 
-      <div className="flex items-start gap-5">
-        {/* Section nav (web only; mobile shows every card in order) */}
-        <nav aria-label="Profile sections" className="sticky top-[84px] flex w-[210px] shrink-0 flex-col gap-4 rounded-wz-md border border-wz-border bg-white p-4 max-md:hidden">
-          <span className="text-[11px] leading-[17px] font-semibold text-wz-text-muted">PROFILE SECTIONS</span>
-          {PROFILE_SECTIONS.map(([id, label]) => (
-            <button
-              key={id}
-              type="button"
-              onClick={() => goTo(id)}
-              aria-current={(group ? group.includes(id) : id === "personal") ? "true" : undefined}
-              className={cn(
-                "cursor-pointer border-0 bg-transparent p-0 text-left text-xs leading-[18px]",
-                (group ? group.includes(id) : id === "personal") ? "font-semibold text-wz-primary" : "text-wz-text-muted hover:text-wz-heading",
-              )}
-            >
-              {label}
-            </button>
-          ))}
-        </nav>
+      {/* Figma PRF-FG-03 Sub-tabs */}
+      <TabSwitcher
+        aria-label="Profile details sections"
+        value={subTab}
+        onChange={setSubTab}
+        items={[
+          { value: "overview", label: "Overview" },
+          { value: "documents", label: "Documents" },
+          { value: "salary", label: "Salary Structure" },
+        ]}
+      />
 
-        <div className="flex min-w-0 flex-1 flex-col gap-4">
-          {sections
-            .filter((sec) => shows(sec.id))
-            .map((sec) => (
-              <SectionCard key={sec.id} {...sec} onAction={sec.action && (p.employeeId || sec.id === "personal") ? () => setDialog(sec.action![1]) : undefined} />
-            ))}
-          {shows("notifications") ? <NotificationsCard /> : null}
-          {shows("security") ? (
-            <SecurityCard twoFactor={p.security.twoFactor} onPassword={() => setDialog("password")} onTwoFactor={() => setDialog("twofactor")} />
-          ) : null}
+      {subTab === "overview" ? (
+        <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-2">
+          {/* Left column: Self-editable sections */}
+          <div className="flex flex-col gap-5">
+            <SectionCard
+              title="Personal & Contact Details"
+              tag="self"
+              rows={personalRows}
+              actionLabel="Edit Personal Details"
+              onAction={() => onOpenDialog("personal")}
+            />
+            <SectionCard
+              title="Family & Medical Details"
+              tag="self"
+              rows={familyRows}
+              actionLabel={selfEditableAllowed(true) ? "Edit Family Details" : undefined}
+              onAction={selfEditableAllowed(true) ? () => onOpenDialog("family") : undefined}
+            />
+            <SectionCard
+              title="Family Members (ESIC / Medical)"
+              tag="self"
+              rows={memberRows}
+              actionLabel={selfEditableAllowed(true) ? "Manage Family Members" : undefined}
+              onAction={selfEditableAllowed(true) ? () => onOpenDialog("family") : undefined}
+            />
+            <SectionCard
+              title="Education"
+              tag="self"
+              rows={educationRows}
+              actionLabel={selfEditableAllowed(true) ? "Edit Education" : undefined}
+              onAction={selfEditableAllowed(true) ? () => onOpenDialog("education") : undefined}
+            />
+          </div>
+
+          {/* Right column: Employment Details, Statutory & Compliance, Bank Details */}
+          <div className="flex flex-col gap-5">
+            <SectionCard
+              title="Employment Details"
+              tag="hr"
+              rows={employmentRows}
+              note="Organization, role and employment details are managed by HR."
+            />
+            <SectionCard
+              title="Statutory & Compliance"
+              tag="correction"
+              rows={identityRows}
+              note="Submit the specific field, corrected value, reason and supporting document. HR reviews every change."
+              actionLabel={selfEditableAllowed(true) ? "Request Identity Correction" : undefined}
+              onAction={selfEditableAllowed(true) ? () => onOpenDialog("identity") : undefined}
+            />
+            <SectionCard
+              title="Bank Details"
+              tag="correction"
+              rows={bankRows}
+              actionLabel={selfEditableAllowed(true) ? "Request Bank Correction" : undefined}
+              onAction={selfEditableAllowed(true) ? () => onOpenDialog("bank") : undefined}
+            />
+          </div>
         </div>
-      </div>
+      ) : null}
 
-      {dialog === "personal" ? <PersonalModal profile={p} onClose={close} /> : null}
-      {dialog === "family" ? <FamilyModal profile={p} onClose={close} /> : null}
-      {dialog === "education" ? <EducationModal profile={p} onClose={close} /> : null}
-      {dialog === "password" ? <ChangePasswordModal onClose={close} /> : null}
-      {dialog === "twofactor" ? <TwoFactorModal enabled={p.security.twoFactor} email={p.email} onClose={close} /> : null}
-      {dialog === "identity" || dialog === "bank" ? (
-        <CorrectionModal profile={p} section={dialog} onClose={close} onSent={onShowCorrections} />
+      {subTab === "documents" ? (
+        p.employeeId ? (
+          <EmployeeDocumentsPanel employeeId={p.employeeId} canUpload={Boolean(p.employeeId)} />
+        ) : (
+          <section className="rounded-wz-xl border border-wz-border bg-white p-6 text-sm text-wz-text-muted">
+            Documents are available once your account is linked to an employee profile.
+          </section>
+        )
+      ) : null}
+
+      {subTab === "salary" ? (
+        <section className="flex flex-col gap-4 rounded-wz-xl border border-wz-border bg-white p-5 max-md:p-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 className="m-0 text-base leading-6 font-semibold text-wz-heading">Salary Structure</h3>
+              <p className="m-0 text-xs text-wz-text-muted">
+                Salary is configured by HR using a structure template or selected components.
+              </p>
+            </div>
+            <span className="rounded-[4px] bg-[#ecf2fc] px-2.5 py-1 text-[11px] font-semibold text-wz-primary">
+              HR-managed · View only
+            </span>
+          </div>
+
+          <dl className="m-0 grid grid-cols-3 gap-4 max-md:grid-cols-1">
+            <div className="flex flex-col gap-1">
+              <dt className="text-xs font-semibold text-wz-text-muted">Annual CTC</dt>
+              <dd className="m-0 text-base font-bold text-wz-heading">{fmtMoney(s?.ctcAnnual)}</dd>
+            </div>
+            <div className="flex flex-col gap-1">
+              <dt className="text-xs font-semibold text-wz-text-muted">Monthly Gross</dt>
+              <dd className="m-0 text-base font-bold text-wz-heading">
+                {fmtMoney(s?.monthlyGross ?? (s ? s.ctcAnnual / 12 : 0))}
+              </dd>
+            </div>
+            <div className="flex flex-col gap-1">
+              <dt className="text-xs font-semibold text-wz-text-muted">Daily Wage</dt>
+              <dd className="m-0 text-base font-bold text-wz-heading">{fmtMoney(s?.dailyWage)}</dd>
+            </div>
+            <div className="flex flex-col gap-1">
+              <dt className="text-xs font-semibold text-wz-text-muted">Pay Type</dt>
+              <dd className="m-0 text-sm text-wz-heading">{orText(s?.wageType, NOT_CONFIGURED)}</dd>
+            </div>
+            <div className="flex flex-col gap-1">
+              <dt className="text-xs font-semibold text-wz-text-muted">Setup Method</dt>
+              <dd className="m-0 text-sm text-wz-heading">{salaryMethod(s)}</dd>
+            </div>
+            <div className="flex flex-col gap-1">
+              <dt className="text-xs font-semibold text-wz-text-muted">Structure Template</dt>
+              <dd className="m-0 text-sm text-wz-heading">{orText(s?.templateName, NOT_CONFIGURED)}</dd>
+            </div>
+          </dl>
+
+          <div className="flex flex-col gap-2 border-t border-wz-border pt-3">
+            <span className="text-xs font-semibold text-wz-heading">Salary Components</span>
+            {s?.components?.length ? (
+              <div className="flex flex-wrap gap-2">
+                {s.components.map((comp) => (
+                  <span
+                    key={comp}
+                    className="rounded-wz-md border border-wz-border bg-wz-neutral-50 px-2.5 py-1 text-xs font-medium text-wz-heading"
+                  >
+                    {comp}
+                  </span>
+                ))}
+              </div>
+            ) : (
+              <p className="m-0 text-sm text-wz-text-muted">{NOT_CONFIGURED}</p>
+            )}
+          </div>
+        </section>
       ) : null}
     </div>
   );
 }
 
-const CARD = "flex scroll-mt-[84px] flex-col items-start gap-4 rounded-wz-md border border-wz-border bg-white p-5 max-md:p-4 [&>dl]:w-full [&>span]:w-full";
-const EMPTY = new Set<string>([NOT_PROVIDED, NOT_CONFIGURED]);
+/** Figma PRF-FG-05 & NTF-FG-06: 3-col notification preferences beside Security card + inbox list below. */
+function NotificationAndSecurityTab({
+  profile,
+  onOpenPassword,
+  onOpenTwoFactor,
+}: {
+  profile: MyProfile;
+  onOpenPassword: () => void;
+  onOpenTwoFactor: () => void;
+}) {
+  return (
+    <div className="flex flex-col gap-5">
+      <div className="grid grid-cols-1 items-stretch gap-5 lg:grid-cols-12">
+        <div className="lg:col-span-8">
+          <NotificationsCard />
+        </div>
+        <div className="lg:col-span-4">
+          <SecurityCard
+            twoFactor={profile.security.twoFactor}
+            onPassword={onOpenPassword}
+            onTwoFactor={onOpenTwoFactor}
+          />
+        </div>
+      </div>
+      <NotificationsPanel />
+    </div>
+  );
+}
 
-/** Figma 359:60748 / 359:62414: alert preferences; each switch saves immediately. */
+const CARD = "flex h-full flex-col items-start gap-4 rounded-wz-xl border border-wz-border bg-white p-5 max-md:p-4 [&>dl]:w-full";
+const EMPTY = new Set<string>([NOT_PROVIDED, NOT_CONFIGURED, NOT_ASSIGNED]);
+
+/** Figma PRF-FG-05: 3-column alert preference toggles beside Security card. */
 function NotificationsCard() {
   const prefs = useNotificationPrefs();
   const save = useUpdateNotificationPref();
   return (
     <section id="profile-notifications" className={CARD}>
-      <h3 className="m-0 text-base leading-6 font-semibold text-wz-heading">Notifications</h3>
-      <p className="m-0 text-[13px] leading-5 text-wz-text-muted">Manage alerts &amp; updates</p>
+      <div className="flex flex-col gap-1">
+        <h3 className="m-0 text-base leading-6 font-semibold text-wz-heading">Notification Preferences</h3>
+        <p className="m-0 text-[13px] leading-5 text-wz-text-muted">Manage alerts &amp; updates across channels and modules.</p>
+      </div>
       {prefs.isError ? <p className="m-0 text-[13px] text-wz-error">Could not load your notification settings.</p> : null}
-      {NOTIFICATION_PREFS.map(([key, label]) => {
-        const on = prefs.data?.[key] ?? false;
-        return (
-          <label key={key} className="flex w-full cursor-pointer items-center justify-between gap-4 text-[13px] leading-5 text-wz-heading">
-            {label}
-            <input
-              type="checkbox"
-              role="switch"
-              className="peer sr-only"
-              checked={on}
-              disabled={!prefs.data}
-              onChange={(e) =>
-                save.mutate(
-                  { [key]: e.target.checked },
-                  { onError: (err) => window.alert(err instanceof ApiError ? err.message : "Could not save the setting.") },
-                )
-              }
-            />
-            <span
-              aria-hidden
-              className={cn(
-                "relative h-5 w-9 shrink-0 rounded-full transition-colors peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-wz-primary",
-                on ? "bg-wz-primary" : "bg-[#dde3eb]",
-              )}
+      <div className="grid w-full grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        {NOTIFICATION_PREFS.map(([key, label]) => {
+          const on = prefs.data?.[key] ?? false;
+          return (
+            <label
+              key={key}
+              className="flex cursor-pointer items-center justify-between gap-3 rounded-wz-md border border-wz-border bg-wz-neutral-50 px-3 py-2.5 text-[13px] leading-5 font-medium text-wz-heading"
             >
-              <span className={cn("absolute top-[3px] h-[14px] w-[18px] rounded-full bg-white shadow-[0_1px_2px_rgba(0,0,0,0.15)] transition-[left]", on ? "left-[15px]" : "left-[3px]")} />
-            </span>
-          </label>
-        );
-      })}
+              <span>{label}</span>
+              <input
+                type="checkbox"
+                role="switch"
+                className="peer sr-only"
+                checked={on}
+                disabled={!prefs.data}
+                onChange={(e) =>
+                  save.mutate(
+                    { [key]: e.target.checked },
+                    {
+                      onSuccess: () => showSuccessToast("Notification preference updated"),
+                      onError: (err) => window.alert(err instanceof ApiError ? err.message : "Could not save the setting."),
+                    },
+                  )
+                }
+              />
+              <span
+                aria-hidden
+                className={cn(
+                  "relative h-5 w-9 shrink-0 rounded-full transition-colors peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-wz-primary",
+                  on ? "bg-wz-primary" : "bg-[#dde3eb]",
+                )}
+              >
+                <span className={cn("absolute top-[3px] h-[14px] w-[18px] rounded-full bg-white shadow-[0_1px_2px_rgba(0,0,0,0.15)] transition-[left]", on ? "left-[15px]" : "left-[3px]")} />
+              </span>
+            </label>
+          );
+        })}
+      </div>
     </section>
   );
 }
 
-/** Figma Security card (359:54909 web, 359:58404 mobile). */
+/** Figma Security card (PRF-FG-05). */
 function SecurityCard({ twoFactor, onPassword, onTwoFactor }: { twoFactor: boolean; onPassword: () => void; onTwoFactor: () => void }) {
   const row = (icon: ReactNode, label: string, onClick: () => void, status?: string) => (
     <button
       type="button"
       onClick={onClick}
-      className="flex w-full cursor-pointer items-center justify-between gap-3 border-0 bg-transparent p-0 text-left text-sm leading-[1.6] font-semibold text-wz-heading hover:text-wz-primary"
+      className="flex w-full cursor-pointer items-center justify-between gap-3 rounded-wz-md border border-wz-border bg-wz-neutral-50 px-3 py-2.5 text-left text-sm leading-[1.6] font-semibold text-wz-heading hover:border-wz-primary hover:text-wz-primary"
     >
       <span className="flex items-center gap-2">
         {icon}
@@ -410,38 +594,42 @@ const TAG_TEXT = {
 } as const;
 
 function SectionCard({
-  id,
   title,
   tag,
   rows,
   note,
-  action,
+  actionLabel,
   onAction,
 }: {
-  id: SectionId;
   title: string;
   tag: keyof typeof TAG_TEXT;
   rows: Row[];
   note?: string;
-  action?: [string, Dialog];
+  actionLabel?: string;
   onAction?: () => void;
 }): ReactNode {
   return (
-    <section id={`profile-${id}`} className={CARD}>
-      <h3 className="m-0 text-base leading-6 font-semibold text-wz-heading">{title}</h3>
-      <span className="rounded-[4px] bg-[#ecf2fc] p-2 text-[11px] leading-[17px] font-semibold text-wz-primary">{TAG_TEXT[tag]}</span>
-      <dl className="m-0 grid grid-cols-3 gap-4 max-md:grid-cols-1">
+    <section className={CARD}>
+      <div className="flex w-full flex-wrap items-center justify-between gap-2">
+        <h3 className="m-0 text-base leading-6 font-semibold text-wz-heading">{title}</h3>
+        <span className="rounded-[4px] px-2 py-1 text-[11px] leading-[17px] font-semibold bg-[#ecf2fc] text-wz-primary">
+          {TAG_TEXT[tag]}
+        </span>
+      </div>
+      <dl className="m-0 grid grid-cols-2 gap-4 max-md:grid-cols-1">
         {rows.map(([label, value], i) => (
-          <div key={`${label}-${i}`} className="flex min-w-0 flex-col gap-1.5">
-            <dt className="text-xs leading-[18px] font-semibold text-wz-heading">{label}</dt>
-            <dd className={cn("m-0 text-sm leading-[21px] break-words", EMPTY.has(value) ? "text-wz-text-muted" : "text-wz-heading")}>{value}</dd>
+          <div key={`${label}-${i}`} className="flex min-w-0 flex-col gap-1">
+            <dt className="text-xs leading-[18px] font-semibold text-wz-text-muted">{label}</dt>
+            <dd className={cn("m-0 text-sm leading-[21px] break-words", EMPTY.has(value) ? "text-wz-text-muted" : "font-medium text-wz-heading")}>
+              {value}
+            </dd>
           </div>
         ))}
       </dl>
       {note ? <p className="m-0 text-xs leading-[18px] text-wz-text-muted">{note}</p> : null}
-      {action && onAction ? (
-        <Button size="lg" variant={tag === "self" && id === "personal" ? "primary" : "secondary"} className="w-[260px] max-md:w-full" onClick={onAction}>
-          {action[0]}
+      {actionLabel && onAction ? (
+        <Button size="md" variant="secondary" onClick={onAction}>
+          {actionLabel}
         </Button>
       ) : null}
     </section>

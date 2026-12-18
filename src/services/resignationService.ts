@@ -57,8 +57,11 @@ export type Resignation = {
   reasonForLeaving?: string;
   lastWorkingDay?: string;
   requestedLastWorkingDay?: string;
+  policyNoticePeriodDays?: number;
   noticePeriodDays?: number;
   managerRemark?: string;
+  correctionNote?: string;
+  correctionRequestedBy?: string;
   rejectionReason?: string;
   resignationLetterUrl?: string | null;
   experienceLetter?: string;
@@ -125,7 +128,7 @@ export const createResignation = async ({ letter, ...fields }: CreateResignation
 
 export const withdrawResignation = (id: string) => api.patch(`/resignation/withdraw/${id}`);
 
-export const reviewResignation = (id: string, action: "approve" | "reject", reason: string) =>
+export const reviewResignation = (id: string, action: "approve" | "reject" | "request-corrections", reason: string) =>
   api.patch(`/resignation/review/${id}`, { json: { action, reason } });
 
 export const saveExitStage = (id: string, stage: ExitStage, body: Record<string, unknown>, images?: File[]) => {

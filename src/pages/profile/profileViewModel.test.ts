@@ -1,5 +1,18 @@
 import { describe, expect, it } from "vitest";
-import { documentError, emptyEducation, fileSummary, orText, salaryMethod, sectionGroup, validateEducationRows, validatePasswordChange } from "./profileViewModel";
+import {
+  documentError,
+  emptyEducation,
+  fileSummary,
+  formatPhoneDisplay,
+  orText,
+  salaryMethod,
+  sectionGroup,
+  validateEducationRows,
+  validatePasswordChange,
+  validatePersonName,
+  validatePhone10,
+  validateProfileDob,
+} from "./profileViewModel";
 
 describe("profile view model", () => {
   it("falls back for empty values", () => {
@@ -13,6 +26,9 @@ describe("profile view model", () => {
     expect(validateEducationRows([row, emptyEducation()])).toBe("");
     expect(validateEducationRows([{ ...row, score: "" }])).toMatch(/Education 1/);
     expect(validateEducationRows([{ ...row, yearOfPassing: "20" }])).toMatch(/year of passing/);
+    expect(validateEducationRows([{ ...row, score: "150" }])).toMatch(/0 and 100/);
+    expect(validateEducationRows([{ ...row, score: "abc" }])).toMatch(/0 and 100/);
+    expect(validateEducationRows([{ ...row, score: "9.2 CGPA" }])).toBe("");
   });
 
   it("checks supporting documents", () => {
@@ -41,5 +57,16 @@ describe("profile view model", () => {
     expect(validatePasswordChange({ ...ok, newPassword: "abc12", confirmPassword: "abc12" })).toMatch(/8 characters/);
     expect(validatePasswordChange({ ...ok, confirmPassword: "x" })).toMatch(/do not match/);
     expect(validatePasswordChange({ ...ok, newPassword: "OldPass1", confirmPassword: "OldPass1" })).toMatch(/different/);
+    expect(validatePasswordChange({ ...ok, newPassword: " QaNew11 ", confirmPassword: " QaNew11 " })).toMatch(/spaces/);
+  });
+
+  it("validates phone, person names, and DOB bounds cleanly", () => {
+    expect(validatePhone10("abcdefghij")).toMatch(/10 digits/);
+    expect(validatePhone10("9821212345")).toBe("");
+    expect(validatePersonName("Full Name", "Niharika123 @#", true)).toMatch(/letters/);
+    expect(validatePersonName("Bank Name", "State Bank of India")).toBe("");
+    expect(validateProfileDob("1900-01-01")).toMatch(/100 years/);
+    expect(validateProfileDob("")).toBe("");
+    expect(formatPhoneDisplay("9821212345")).toBe("+91 98212 12345");
   });
 });

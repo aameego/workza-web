@@ -27,6 +27,9 @@ import {
   fileSummary,
   orText,
   validateEducationRows,
+  validatePersonName,
+  validatePhone10,
+  validateProfileDob,
 } from "./profileViewModel";
 
 const MARITAL = ["Single", "Married", "Divorced", "Widowed", "Separated"];
@@ -127,8 +130,14 @@ function useSave(onClose: () => void, message: string) {
   return { save, error, setError, busy: mutation.isPending };
 }
 
-/** Figma 359:62478. Email / phone stay locked once set (backend rule: HR changes them). */
+/** Figma 359:62478. Email / phone stay locked once validly set on an employee record. */
 export function PersonalModal({ profile, onClose }: { profile: MyProfile; onClose: () => void }) {
+  const phoneLocked = Boolean(profile.phone && profile.employeeId && /^[0-9]{10}$/.test(profile.phone));
+  const minDob = (() => {
+    const d = new Date();
+    d.setFullYear(d.getFullYear() - 100);
+    return d.toISOString().slice(0, 10);
+  })();
   const [f, setF] = useState({
     name: profile.name || "",
     email: profile.email || "",
@@ -140,8 +149,24 @@ export function PersonalModal({ profile, onClose }: { profile: MyProfile; onClos
   const set = (k: keyof typeof f) => (v: string) => setF({ ...f, [k]: v });
 
   const submit = () => {
-    if (f.name.trim().length < 2) return setError("Enter your full name.");
-    void save({ ...f, name: f.name.trim(), permanentAddress: f.permanentAddress.trim() });
+    const nameErr = validatePersonName("Full Name", f.name, true);
+    if (nameErr) return setError(nameErr);
+    if (!phoneLocked) {
+      const phoneErr = validatePhone10(f.phone);
+      if (phoneErr) return setError(phoneErr);
+    }
+    const dobErr = validateProfileDob(f.dob);
+    if (dobErr) return setError(dobErr);
+    if (f.permanentAddress.trim().length > 500) {
+      return setError("Permanent address must be at most 500 characters.");
+    }
+    void save({
+      name: f.name.trim(),
+      ...(profile.email ? {} : { email: f.email.trim() }),
+      ...(phoneLocked ? {} : { phone: f.phone.trim() }),
+      dob: f.dob,
+      permanentAddress: f.permanentAddress.trim(),
+    });
   };
 
   return (
@@ -161,11 +186,20 @@ export function PersonalModal({ profile, onClose }: { profile: MyProfile; onClos
         <Field label="Email Address" htmlFor="pf-email" hint={profile.email ? "Contact HR to change" : undefined}>
           <Input id="pf-email" type="email" value={f.email} disabled={Boolean(profile.email)} placeholder="Enter email address" onChange={(e) => set("email")(e.target.value)} />
         </Field>
-        <Field label="Phone Number" htmlFor="pf-phone" hint={profile.phone ? "Contact HR to change" : undefined}>
-          <Input id="pf-phone" type="tel" value={f.phone} disabled={Boolean(profile.phone)} placeholder="Enter phone number" onChange={(e) => set("phone")(e.target.value)} />
+        <Field label="Phone Number" htmlFor="pf-phone" hint={phoneLocked ? "Contact HR to change" : undefined}>
+          <Input
+            id="pf-phone"
+            type="tel"
+            inputMode="numeric"
+            maxLength={10}
+            value={f.phone}
+            disabled={phoneLocked}
+            placeholder="10-digit mobile number"
+            onChange={(e) => set("phone")(e.target.value.replace(/\D/g, ""))}
+          />
         </Field>
         <Field label="Date of Birth" htmlFor="pf-dob">
-          <Input id="pf-dob" type="date" max={localToday()} value={f.dob} onChange={(e) => set("dob")(e.target.value)} />
+          <Input id="pf-dob" type="date" min={minDob} max={localToday()} value={f.dob} onChange={(e) => set("dob")(e.target.value)} />
         </Field>
       </Grid>
       <Field label="Permanent Address" htmlFor="pf-address">
@@ -190,6 +224,12 @@ export function FamilyModal({ profile, onClose }: { profile: MyProfile; onClose:
     setMembers(members.map((m, j) => (j === i ? { ...m, [k]: v } : m)));
 
   const submit = () => {
+    const fatherErr = validatePersonName("Father / Husband Name", family.fatherHusbandName);
+    if (fatherErr) return setError(fatherErr);
+    const natErr = validatePersonName("Nationality", family.nationality);
+    if (natErr) return setError(natErr);
+    const ecNameErr = validatePersonName("Emergency Contact Name", family.emergencyContactName);
+    if (ecNameErr) return setError(ecNameErr);
     if (emergencyContact && !/^\d{10}$/.test(emergencyContact.trim())) return setError("Emergency contact number must be 10 digits.");
     const check = validateFamilyMembers(members);
     if (check.errors.length) return setError(check.errors[0]!.message);
@@ -224,24 +264,32 @@ export function FamilyModal({ profile, onClose }: { profile: MyProfile; onClose:
           <Input id="ff-ec" type="tel" inputMode="numeric" maxLength={10} value={emergencyContact} placeholder="Enter contact number" onChange={(e) => setEmergencyContact(e.target.value.replace(/\D/g, ""))} />
         </Field>
       </Grid>
-      <h4 className="m-0 text-sm font-semibold text-wz-heading">Family Members (ESIC / Medical)</h4>
-      {members.map((m, i) => (
-        <Grid key={i}>
-          <Field label={`Family Member ${i + 1} Name`} required htmlFor={`fm-name-${i}`}>
-            <Input id={`fm-name-${i}`} value={m.name} placeholder="Enter full name" onChange={(e) => setM(i, "name", e.target.value)} />
-          </Field>
-          <Choice id={`fm-rel-${i}`} label="Relationship with Member" required value={m.relation} options={FAMILY_RELATIONS} placeholder="Select relationship" onChange={(v) => setM(i, "relation", v)} />
-          <Field label="Member Date of Birth" required htmlFor={`fm-dob-${i}`}>
-            <Input id={`fm-dob-${i}`} type="date" max={localToday()} value={m.dob} onChange={(e) => setM(i, "dob", e.target.value)} />
-          </Field>
-          <Choice id={`fm-cov-${i}`} label="Covered Under" required value={m.coverage} options={FAMILY_COVERAGE_OPTIONS} onChange={(v) => setM(i, "coverage", v)} />
-          {members.length > 1 ? (
-            <button type="button" className="cursor-pointer self-start border-0 bg-transparent p-0 text-left text-xs text-wz-error" onClick={() => setMembers(members.filter((_, j) => j !== i))}>
-              Remove member {i + 1}
-            </button>
-          ) : null}
-        </Grid>
-      ))}
+      <div className="flex flex-col gap-1">
+        <h4 className="m-0 text-sm font-semibold text-wz-heading">Family Members (ESIC / Medical)</h4>
+        <p className="m-0 text-xs text-wz-text-muted">Optional section. All fields below become required once you start adding a member.</p>
+      </div>
+      {members.length === 0 ? (
+        <p className="m-0 text-xs text-wz-text-muted">No family members added. Click &ldquo;Add Family Member&rdquo; below or save to clear.</p>
+      ) : (
+        members.map((m, i) => {
+          const rowStarted = Boolean(m.name.trim() || m.relation || m.dob || m.coverage);
+          return (
+            <Grid key={i}>
+              <Field label={`Family Member ${i + 1} Name`} required={rowStarted} htmlFor={`fm-name-${i}`}>
+                <Input id={`fm-name-${i}`} value={m.name} placeholder="Enter full name" onChange={(e) => setM(i, "name", e.target.value)} />
+              </Field>
+              <Choice id={`fm-rel-${i}`} label="Relationship with Member" required={rowStarted} value={m.relation} options={FAMILY_RELATIONS} placeholder="Select relationship" onChange={(v) => setM(i, "relation", v)} />
+              <Field label="Member Date of Birth" required={rowStarted} htmlFor={`fm-dob-${i}`}>
+                <Input id={`fm-dob-${i}`} type="date" max={localToday()} value={m.dob} onChange={(e) => setM(i, "dob", e.target.value)} />
+              </Field>
+              <Choice id={`fm-cov-${i}`} label="Covered Under" required={rowStarted} value={m.coverage} options={FAMILY_COVERAGE_OPTIONS} onChange={(v) => setM(i, "coverage", v)} />
+              <button type="button" className="cursor-pointer self-start border-0 bg-transparent p-0 text-left text-xs text-wz-error" onClick={() => setMembers(members.filter((_, j) => j !== i))}>
+                Remove member {i + 1}
+              </button>
+            </Grid>
+          );
+        })
+      )}
       <Button variant="secondary" className="w-[180px] max-md:w-full" disabled={members.length >= 10} onClick={() => setMembers([...members, createEmptyFamilyMember()])}>
         Add Family Member
       </Button>
@@ -265,36 +313,38 @@ export function EducationModal({ profile, onClose }: { profile: MyProfile; onClo
 
   return (
     <EditDialog title="Edit education" intro="Add or update your qualifications and education history." primary="Save changes" busy={busy} error={error} onSubmit={submit} onClose={onClose}>
-      {rows.map((r, i) => (
-        <div key={i} className="flex flex-col gap-3">
-          <div className="flex items-center justify-between">
-            <h4 className="m-0 text-sm font-semibold text-wz-heading">Education {i + 1}</h4>
-            {rows.length > 1 ? (
+      {rows.length === 0 ? (
+        <p className="m-0 text-xs text-wz-text-muted">No education entries. Click &ldquo;Add Education&rdquo; below or save to clear.</p>
+      ) : (
+        rows.map((r, i) => (
+          <div key={i} className="flex flex-col gap-3">
+            <div className="flex items-center justify-between">
+              <h4 className="m-0 text-sm font-semibold text-wz-heading">Education {i + 1}</h4>
               <button type="button" className="cursor-pointer border-0 bg-transparent p-0 text-xs text-wz-error" onClick={() => setRows(rows.filter((_, j) => j !== i))}>
                 Remove
               </button>
-            ) : null}
+            </div>
+            <Grid>
+              <Choice id={`ed-level-${i}`} label="Qualification Level" required value={r.level} options={QUALIFICATION_LEVELS} onChange={(v) => set(i, "level", v)} />
+              <Field label="Degree/ Course Name" required htmlFor={`ed-degree-${i}`}>
+                <Input id={`ed-degree-${i}`} value={r.degree} placeholder="e.g., B.Tech in CSE" onChange={(e) => set(i, "degree", e.target.value)} />
+              </Field>
+              <Field label="School/ University Name" required htmlFor={`ed-inst-${i}`}>
+                <Input id={`ed-inst-${i}`} value={r.institute} placeholder="Enter school or university" onChange={(e) => set(i, "institute", e.target.value)} />
+              </Field>
+              <Field label="Location" required htmlFor={`ed-loc-${i}`}>
+                <Input id={`ed-loc-${i}`} value={r.location} placeholder="Enter location" onChange={(e) => set(i, "location", e.target.value)} />
+              </Field>
+              <Field label="Year of Passing" required htmlFor={`ed-year-${i}`}>
+                <Input id={`ed-year-${i}`} inputMode="numeric" maxLength={4} value={String(r.yearOfPassing)} placeholder="YYYY" onChange={(e) => set(i, "yearOfPassing", e.target.value.replace(/\D/g, ""))} />
+              </Field>
+              <Field label="Percentage / CGPA" required htmlFor={`ed-score-${i}`}>
+                <Input id={`ed-score-${i}`} maxLength={20} value={r.score} placeholder="e.g., 85% or 8.5 CGPA" onChange={(e) => set(i, "score", e.target.value)} />
+              </Field>
+            </Grid>
           </div>
-          <Grid>
-            <Choice id={`ed-level-${i}`} label="Qualification Level" required value={r.level} options={QUALIFICATION_LEVELS} onChange={(v) => set(i, "level", v)} />
-            <Field label="Degree/ Course Name" required htmlFor={`ed-degree-${i}`}>
-              <Input id={`ed-degree-${i}`} value={r.degree} placeholder="e.g., B.Tech in CSE" onChange={(e) => set(i, "degree", e.target.value)} />
-            </Field>
-            <Field label="School/ University Name" required htmlFor={`ed-inst-${i}`}>
-              <Input id={`ed-inst-${i}`} value={r.institute} placeholder="Enter school or university" onChange={(e) => set(i, "institute", e.target.value)} />
-            </Field>
-            <Field label="Location" required htmlFor={`ed-loc-${i}`}>
-              <Input id={`ed-loc-${i}`} value={r.location} placeholder="Enter location" onChange={(e) => set(i, "location", e.target.value)} />
-            </Field>
-            <Field label="Year of Passing" required htmlFor={`ed-year-${i}`}>
-              <Input id={`ed-year-${i}`} inputMode="numeric" maxLength={4} value={String(r.yearOfPassing)} placeholder="YYYY" onChange={(e) => set(i, "yearOfPassing", e.target.value.replace(/\D/g, ""))} />
-            </Field>
-            <Field label="Percentage / CGPA" required htmlFor={`ed-score-${i}`}>
-              <Input id={`ed-score-${i}`} maxLength={20} value={r.score} placeholder="Enter score" onChange={(e) => set(i, "score", e.target.value)} />
-            </Field>
-          </Grid>
-        </div>
-      ))}
+        ))
+      )}
       <Button variant="secondary" className="w-[180px] max-md:w-full" disabled={rows.length >= 10} onClick={() => setRows([...rows, emptyEducation()])}>
         Add Education
       </Button>
@@ -325,13 +375,18 @@ export function CorrectionModal({
   const current = field ? orText(profile[section][field]) : "";
 
   const submit = async () => {
+    const personFieldErr = ["bankName", "accountHolderName", "nameAsPerAadhaar", "nameAsPerPan"].includes(field)
+      ? validatePersonName(CORRECTION_FIELDS[section].find(([k]) => k === field)?.[1] || "Value", value, true)
+      : "";
     const message = !field
       ? "Choose the field to correct."
       : !value.trim()
         ? "Enter the corrected value."
-        : reason.trim().length < 3
-          ? "Enter a reason for the correction (at least 3 characters)."
-          : documentError(file);
+        : personFieldErr
+          ? personFieldErr
+          : reason.trim().length < 3
+            ? "Enter a reason for the correction (at least 3 characters)."
+            : documentError(file);
     setError(message);
     if (message || !file) return;
     try {

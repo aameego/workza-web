@@ -43,8 +43,13 @@ function useProfileWrite<V>(fn: (v: V) => Promise<MyProfile>) {
 export const useUpdateMyProfile = () => useProfileWrite(updateMyProfile);
 export const useUploadProfilePhoto = () => useProfileWrite(uploadProfilePhoto);
 
-export function useCorrectionsForReview(status: CorrectionStatus) {
-  return useQuery({ queryKey: [KEY, "review", status], queryFn: () => getCorrectionsForReview(status) });
+export function useCorrectionsForReview(status: CorrectionStatus, enabled = true) {
+  return useQuery({
+    queryKey: [KEY, "review", status],
+    queryFn: () => getCorrectionsForReview(status),
+    enabled,
+    refetchInterval: enabled ? 60_000 : false,
+  });
 }
 
 export function useDecideCorrection() {

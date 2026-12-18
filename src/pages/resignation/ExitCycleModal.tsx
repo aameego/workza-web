@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { Check, ChevronDown, Eye, Plus, X } from "lucide-react";
-import { Button, Field, Input, Modal, TextArea, cn, showSuccessToast } from "../../design-system";
-import { useResignation, useSaveExitStage } from "../../hooks/useResignation";
+import { Button, ConfirmDialog, Field, Input, Modal, TextArea, cn, showSuccessToast } from "../../design-system";
+import { useResignation, useReviewResignation, useSaveExitStage } from "../../hooks/useResignation";
 import { fetchResignationFile, openResignationFile, type ExitStage, type Resignation } from "../../services/resignationService";
 import { ApiErrorBanner, Note, PersonCard } from "./ResignationModals";
 import {
@@ -40,8 +40,12 @@ export default function ExitCycleModal({ id, onClose }: { id: string; onClose: (
   const query = useResignation(id);
   const r = query.data;
   const save = useSaveExitStage();
+  const review = useReviewResignation();
   const [step, setStep] = useState<Step | null>(null);
   const [error, setError] = useState("");
+  const [correctionOpen, setCorrectionOpen] = useState(false);
+  const [correctionReason, setCorrectionReason] = useState("");
+  const [correctionError, setCorrectionError] = useState("");
 
   const open = r?.status === "Verified";
   const upcoming = r ? nextStage(r) : null;
@@ -69,6 +73,22 @@ export default function ExitCycleModal({ id, onClose }: { id: string; onClose: (
     }
   };
 
+  const submitCorrections = async () => {
+    if (!r) return;
+    if (!correctionReason.trim()) {
+      setCorrectionError("Please explain what needs to be corrected.");
+      return;
+    }
+    try {
+      await review.mutateAsync({ id: r._id, action: "request-corrections", reason: correctionReason.trim() });
+      showSuccessToast("Corrections requested — returned to employee & manager");
+      setCorrectionOpen(false);
+      onClose();
+    } catch (err) {
+      setCorrectionError(errorText(err, "Could not submit correction request."));
+    }
+  };
+
   const meta = index >= 0 ? EXIT_STAGES[index]! : null;
   const footer =
     current && r ? (
@@ -76,9 +96,23 @@ export default function ExitCycleModal({ id, onClose }: { id: string; onClose: (
         <span className="text-[11px] leading-[15px] font-semibold text-[#526176]">
           {meta ? `Next: ${meta.next}` : r.status === "Released" ? "Final status: Exited" : r.status === "Approved" ? "Final status: Exit scheduled" : ""}
         </span>
-        <div className="flex gap-4 max-md:[&>*]:flex-1">
+        <div className="flex flex-wrap gap-3 max-md:[&>*]:flex-1">
           {meta && open ? (
             <>
+              {meta.key === "hrConfirmation" ? (
+                <Button
+                  variant="secondary"
+                  className="h-[43px]"
+                  disabled={save.isPending || review.isPending}
+                  onClick={() => {
+                    setCorrectionReason("");
+                    setCorrectionError("");
+                    setCorrectionOpen(true);
+                  }}
+                >
+                  Request Corrections
+                </Button>
+              ) : null}
               {index > 0 ? (
                 <Button variant="secondary" className="h-[43px] w-[185px] max-md:w-auto" onClick={() => go(EXIT_STAGES[index - 1]!.key)}>
                   Back
@@ -98,6 +132,7 @@ export default function ExitCycleModal({ id, onClose }: { id: string; onClose: (
     ) : undefined;
 
   return (
+    <>
     <Modal open size="lg" title="Resignation Request" onClose={onClose} footer={footer}>
       {!r ? (
         <p className={cn("m-0 py-6 text-center text-sm", query.isError ? "text-wz-error" : "text-wz-text-muted")}>
@@ -132,6 +167,35 @@ export default function ExitCycleModal({ id, onClose }: { id: string; onClose: (
         </div>
       )}
     </Modal>
+    <ConfirmDialog
+      open={correctionOpen}
+      layout="form"
+      tone="neutral"
+      title="Request Corrections?"
+      message="Return this resignation request for corrections. The employee and reporting manager will be notified with your note."
+      confirmLabel={review.isPending ? "Sending…" : "Send Request"}
+      loading={review.isPending}
+      onConfirm={() => void submitCorrections()}
+      onClose={() => setCorrectionOpen(false)}
+    >
+      <div>
+        <Field label="Correction Details" required htmlFor="res-correction" error={correctionError || undefined}>
+          <TextArea
+            id="res-correction"
+            rows={3}
+            className="h-[70px] min-h-[70px]"
+            maxLength={1000}
+            value={correctionReason}
+            placeholder="Describe what details or documents need correction"
+            onChange={(e) => {
+              setCorrectionReason(e.target.value);
+              setCorrectionError("");
+            }}
+          />
+        </Field>
+      </div>
+    </ConfirmDialog>
+    </>
   );
 }
 

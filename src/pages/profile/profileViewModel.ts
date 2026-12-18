@@ -105,6 +105,26 @@ export const emptyEducation = (): EducationEntry => ({
 });
 
 /** Same rules as the backend: blank rows dropped, kept rows fully filled. */
+export const validateEducationScore = (score: unknown, index = 0): string => {
+  const raw = String(score ?? "").trim();
+  const n = index + 1;
+  if (!raw) return `Education ${n}: fill in every field`;
+  if (raw.length > 20) return `Education ${n}: percentage / CGPA is too long`;
+  const cgpaMatch = raw.match(/^(\d+(?:\.\d{1,2})?)\s*(?:\/\s*10|cgpa)$/i);
+  const pctMatch = raw.match(/^(\d+(?:\.\d{1,2})?)\s*%?$/);
+  if (cgpaMatch) {
+    const val = Number(cgpaMatch[1]);
+    if (!Number.isFinite(val) || val < 0 || val > 10) return `Education ${n}: CGPA must be between 0 and 10`;
+    return "";
+  }
+  if (pctMatch) {
+    const val = Number(pctMatch[1]);
+    if (!Number.isFinite(val) || val < 0 || val > 100) return `Education ${n}: percentage / CGPA must be between 0 and 100`;
+    return "";
+  }
+  return `Education ${n}: percentage / CGPA must be a number between 0 and 100`;
+};
+
 export const validateEducationRows = (rows: EducationEntry[], now = new Date()): string => {
   const maxYear = now.getFullYear() + 6;
   const kept = rows.filter((r) => Object.values(r).some((v) => String(v ?? "").trim()));
@@ -114,6 +134,8 @@ export const validateEducationRows = (rows: EducationEntry[], now = new Date()):
     if (!/^\d{4}$/.test(y) || Number(y) < 1950 || Number(y) > maxYear) {
       return `Education ${i + 1}: year of passing must be between 1950 and ${maxYear}`;
     }
+    const scoreErr = validateEducationScore(r.score, i);
+    if (scoreErr) return scoreErr;
   }
   return "";
 };
@@ -141,11 +163,53 @@ export const salaryMethod = (s: MyProfile["salary"]): string =>
 /** Mirrors the backend rule for PATCH /profile/password. */
 export const validatePasswordChange = (f: { currentPassword: string; newPassword: string; confirmPassword: string }): string => {
   if (!f.currentPassword || !f.newPassword || !f.confirmPassword) return "Fill in all three password fields.";
+  if (f.newPassword !== f.newPassword.trim()) return "New password cannot start or end with spaces.";
   if (f.newPassword.length < 8) return "New password must be at least 8 characters.";
   if (!/[A-Za-z]/.test(f.newPassword) || !/\d/.test(f.newPassword)) return "New password must contain a letter and a number.";
   if (f.newPassword !== f.confirmPassword) return "Passwords do not match.";
   if (f.newPassword === f.currentPassword) return "New password must be different from the current one.";
   return "";
+};
+
+const PERSON_NAME_RE = /^[A-Za-z][\sA-Za-z.]*$/;
+
+export const validatePersonName = (label: string, value: string, required = false): string => {
+  const v = String(value ?? "").trim();
+  if (!v) return required ? `${label} is required.` : "";
+  if (v.length > 100) return `${label} must be at most 100 characters.`;
+  if (!PERSON_NAME_RE.test(v)) return `${label} must contain letters and spaces only.`;
+  return "";
+};
+
+export const validatePhone10 = (value: string): string => {
+  const v = String(value ?? "").trim();
+  if (!v) return "";
+  return /^[0-9]{10}$/.test(v) ? "" : "Phone number must be exactly 10 digits.";
+};
+
+export const validateProfileDob = (value: string, now = new Date()): string => {
+  const v = String(value ?? "").trim();
+  if (!v) return "";
+  const d = new Date(v);
+  if (Number.isNaN(d.getTime())) return "Invalid date of birth.";
+  const today = new Date(now);
+  today.setHours(0, 0, 0, 0);
+  if (d > today) return "Date of birth cannot be in the future.";
+  const minAge = new Date(today);
+  minAge.setFullYear(minAge.getFullYear() - 18);
+  if (d > minAge) return "Must be at least 18 years old.";
+  const oldest = new Date(today);
+  oldest.setFullYear(oldest.getFullYear() - 100);
+  if (d < oldest) return "Date of birth cannot be more than 100 years ago.";
+  return "";
+};
+
+/** Format 10-digit Indian phone as "+91 98212 12345" for display (PRF-FG-04). */
+export const formatPhoneDisplay = (value: string | null | undefined): string => {
+  const digits = String(value || "").replace(/\D/g, "");
+  if (digits.length === 10) return `+91 ${digits.slice(0, 5)} ${digits.slice(5)}`;
+  if (digits.length === 12 && digits.startsWith("91")) return `+91 ${digits.slice(2, 7)} ${digits.slice(7)}`;
+  return String(value || "").trim() || NOT_PROVIDED;
 };
 
 export const apiMessage = (err: unknown, fallback: string) => (err instanceof ApiError ? err.message : fallback);

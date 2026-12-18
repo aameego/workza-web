@@ -8,9 +8,11 @@ import {
   monthChoices,
   nextStage,
   noticeLwdOf,
+  policyNoticeLwdOf,
   resignationAccess,
   statusBadge,
   validateRegister,
+  visibleResignationScopes,
 } from "./resignationViewModel";
 
 const base: Resignation = { _id: "1", status: "Pending", lastWorkingDay: "2027-01-15T00:00:00.000Z" };
@@ -59,6 +61,8 @@ describe("resignation view model", () => {
     expect(resignationAccess({ role: "Manager", employeeId: "e", permissions: ["resignation:manage"] }).isHr).toBe(false);
     expect(resignationAccess({ role: "Manager", employeeId: "e" }).hasTeam).toBe(true);
     expect(resignationAccess({ role: "Admin" })).toEqual({ isHr: true, hasOwn: false, hasTeam: false });
+    expect(visibleResignationScopes(resignationAccess({ role: "Admin" }))).toEqual(["mine", "team", "hr"]);
+    expect(visibleResignationScopes(resignationAccess({ role: "Employee", employeeId: "e" }))).toEqual(["mine"]);
     expect(resignationAccess({ role: "People Ops", employeeId: "e", permissions: ["resignation:manage"] }).isHr).toBe(true);
   });
 
@@ -82,5 +86,16 @@ describe("noticeLwdOf", () => {
   it("uses the IST day for a late-evening UTC submission", () => {
     // 20:00 UTC on 14 Dec is 01:30 IST on 15 Dec.
     expect(noticeLwdOf({ ...base, submissionDate: "2026-12-14T20:00:00.000Z", noticePeriodDays: 0 })).toBe("2026-12-15");
+  });
+  it("policyNoticeLwdOf preserves policy LWD even after early-release HR override (REVAMP-B-176)", () => {
+    expect(
+      policyNoticeLwdOf({
+        ...base,
+        policyNoticePeriodDays: 30,
+        noticePeriodDays: 17,
+        lastWorkingDay: "2026-12-31T00:00:00.000Z",
+        exitCycle: { hrConfirmation: { noticePeriodDays: 17, approvedLastWorkingDay: "2026-12-31" } },
+      } as Resignation),
+    ).toBe("2027-01-13");
   });
 });

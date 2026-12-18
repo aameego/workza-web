@@ -19,10 +19,11 @@ import SearchableEmployeeSelect from "../attendance/SearchableEmployeeSelect";
 import {
   LETTER_ACCEPT,
   addDays,
+  approvedLwd,
   errorText,
   fullDate,
-  noticeLwdOf,
   person,
+  policyNoticeLwdOf,
   requestedLwd,
   shortDate,
   statusBadge,
@@ -143,6 +144,7 @@ export function RegisterResignationModal({
     <Modal
       open
       title="Register Resignation Notice"
+      className="max-h-[550px] [&>div:nth-child(3)]:py-4 [&>div:nth-child(4)]:py-3"
       onClose={onClose}
       footer={
         <>
@@ -155,7 +157,7 @@ export function RegisterResignationModal({
         </>
       }
     >
-      <div className="-mt-2 flex flex-col gap-6 max-md:gap-4">
+      <div className="flex flex-col gap-3 max-md:gap-3">
         <ApiErrorBanner message={apiError || (ctx.isError ? errorText(ctx.error, "Could not load your details.") : "")} />
         {blocked ? (
           <Note tone="red">
@@ -164,11 +166,11 @@ export function RegisterResignationModal({
         ) : null}
         {onBehalf ? (
           <>
-            <div className="flex flex-col gap-1">
-              <h3 className="m-0 text-base leading-[normal] font-semibold text-wz-heading">Notice Scope</h3>
+            <div className="flex flex-col gap-0.5">
+              <h3 className="m-0 text-sm leading-[normal] font-semibold text-wz-heading">Notice Scope</h3>
               <p className="m-0 text-xs text-wz-text-muted">State parameters regarding your termination processing window.</p>
             </div>
-            <div className="grid grid-cols-2 gap-6 max-md:grid-cols-1 max-md:gap-4">
+            <div className="grid grid-cols-2 gap-4 max-md:grid-cols-1 max-md:gap-3">
               <Field label="Employee/ Consultant" required error={errors.employeeId}>
                 <SearchableEmployeeSelect
                   value={form.employeeId}
@@ -181,15 +183,15 @@ export function RegisterResignationModal({
             </div>
           </>
         ) : (
-          <div className="grid grid-cols-2 gap-6 max-md:grid-cols-1 max-md:gap-4">
-            <div className="flex flex-col gap-1">
-              <h3 className="m-0 text-base leading-[normal] font-semibold text-wz-heading">Notice Scope</h3>
+          <div className="grid grid-cols-2 gap-4 max-md:grid-cols-1 max-md:gap-3">
+            <div className="flex flex-col gap-0.5">
+              <h3 className="m-0 text-sm leading-[normal] font-semibold text-wz-heading">Notice Scope</h3>
               <p className="m-0 text-xs text-wz-text-muted">State parameters regarding your termination processing window.</p>
             </div>
             {manager}
           </div>
         )}
-        <div className="flex flex-col gap-2">
+        <div className="flex flex-col gap-1.5">
           <Field label="Requested Last Working Date" required htmlFor="res-lwd" error={errors.lastWorkingDay}>
             <Input
               id="res-lwd"
@@ -210,28 +212,28 @@ export function RegisterResignationModal({
             id="res-reason"
             rows={2}
             maxLength={2000}
-            className="h-[70px] min-h-[70px]"
+            className="h-[52px] min-h-[52px]"
             placeholder="Enter your reason here"
             value={form.reason}
             invalid={Boolean(errors.reason)}
             onChange={(e) => set("reason", e.target.value)}
           />
         </Field>
-        <div className="flex flex-col gap-4">
-          <div className="flex flex-col gap-1">
-            <h3 className="m-0 text-base leading-[normal] font-semibold text-wz-heading">Supporting Documentation</h3>
+        <div className="flex flex-col gap-1.5">
+          <div className="flex flex-col gap-0.5">
+            <h3 className="m-0 text-sm leading-[normal] font-semibold text-wz-heading">Supporting Documentation</h3>
             <p className="m-0 text-xs text-wz-text-muted">Upload official signed notice file</p>
           </div>
           <Field label="Resignation Letter File" htmlFor="res-letter" error={errors.letter}>
-            {/* Figma dashed-uploader: 1.5px dashed, 12 radius, 32px upload icon, formats line */}
+            {/* Figma dashed-uploader: 1.5px dashed, 12 radius, compact upload zone (REVAMP-B-178) */}
             <label
               className={cn(
-                "flex cursor-pointer flex-col items-center justify-center gap-4 rounded-wz-xl border-[1.5px] border-dashed px-6 py-4 text-center hover:bg-wz-neutral-50",
+                "flex cursor-pointer flex-col items-center justify-center gap-1.5 rounded-wz-xl border-[1.5px] border-dashed px-4 py-2.5 text-center hover:bg-wz-neutral-50",
                 errors.letter ? "border-wz-error" : "border-wz-border",
               )}
             >
-              <Upload size={32} strokeWidth={1.5} className="text-wz-heading" aria-hidden />
-              <span className="text-xs leading-[18px] text-wz-text-muted">
+              <Upload size={22} strokeWidth={1.5} className="text-wz-heading" aria-hidden />
+              <span className="text-xs leading-[16px] text-wz-text-muted">
                 {form.letter ? (
                   <span className="font-semibold text-wz-heading">{form.letter.name}</span>
                 ) : (
@@ -305,6 +307,9 @@ export function ResignationDetailsModal({ id, onClose }: { id: string; onClose: 
     const fileName = (stem: string) => `${(emp?.name || "employee").split(" ")[0]!.toLowerCase()}_${stem}`;
     return (
       <div className="-mt-2 flex flex-col gap-6">
+        {r.correctionNote && r.status === "Pending" ? (
+          <Note tone="amber">Corrections requested by HR: {r.correctionNote}</Note>
+        ) : null}
         <section className="flex flex-col gap-4">
           <SectionTitle>Employee &amp; Timing Details</SectionTitle>
           <div className="grid grid-cols-2 gap-x-6 gap-y-4 max-md:grid-cols-1">
@@ -316,7 +321,8 @@ export function ResignationDetailsModal({ id, onClose }: { id: string; onClose: 
               label="Attached File"
               value={r.resignationLetterUrl ? <FileLink id={r._id} type="resignationLetterUrl" name={fileName("resign_file")} /> : "-"}
             />
-            <Info label="LWD as per Notice" value={fullDate(noticeLwdOf(r))} />
+            <Info label="LWD as per Notice" value={fullDate(policyNoticeLwdOf(r))} />
+            <Info label="Approved LWD" value={fullDate(approvedLwd(r))} />
             <Info label="Reason Statement" value={r.reasonForLeaving || "-"} />
             {r.status === "Rejected" ? <Info label="Rejection Reason" value={r.rejectionReason || "-"} /> : null}
           </div>

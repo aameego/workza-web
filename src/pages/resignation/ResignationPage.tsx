@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from "react";
+import { useSearchParams } from "react-router-dom";
 import { CalendarDays, Check, Eye, Plus, Search, ShieldX, Undo2, X } from "lucide-react";
 import { Badge, Button, FilterSelect, Pagination, cn } from "../../design-system";
 import { useResignationContext, useResignations } from "../../hooks/useResignation";
@@ -11,6 +12,7 @@ import {
   approvedLwd,
   approverReason,
   clearanceStage,
+  errorText,
   fullDate,
   monthChoices,
   person,
@@ -18,6 +20,7 @@ import {
   resignationAccess,
   shortDate,
   statusBadge,
+  visibleResignationScopes,
 } from "./resignationViewModel";
 import { DecisionDialog, RegisterResignationModal, ResignationDetailsModal, WithdrawDialog } from "./ResignationModals";
 import ExitCycleModal from "./ExitCycleModal";
@@ -37,9 +40,24 @@ const TABS: [ResignationScope, string][] = [
  */
 export default function ResignationPage() {
   const access = resignationAccess(readSessionUser());
-  const tabs = TABS.filter(([s]) => (s === "mine" ? access.hasOwn : s === "team" ? access.hasTeam : access.isHr));
-  const [view, setView] = useState<ResignationScope>(tabs[0]?.[0] ?? "mine");
-  const scope = tabs.some(([s]) => s === view) ? view : (tabs[0]?.[0] ?? "mine");
+  const allowed = visibleResignationScopes(access);
+  const tabs = TABS.filter(([s]) => allowed.includes(s));
+  const [searchParams, setSearchParams] = useSearchParams();
+  const paramScope = searchParams.get("scope") as ResignationScope | null;
+  const paramId = searchParams.get("id");
+  const defaultScope: ResignationScope =
+    paramScope && allowed.includes(paramScope)
+      ? paramScope
+      : !access.hasOwn && access.isHr
+        ? "hr"
+        : (tabs[0]?.[0] ?? "mine");
+  const [view, setView] = useState<ResignationScope>(defaultScope);
+  const scope: ResignationScope =
+    paramScope && allowed.includes(paramScope)
+      ? paramScope
+      : allowed.includes(view)
+        ? view
+        : defaultScope;
 
   if (!tabs.length) {
     return <p className="m-0 py-10 text-center text-sm text-wz-text-muted">No employee record is linked to this account.</p>;
@@ -55,7 +73,10 @@ export default function ResignationPage() {
               type="button"
               role="tab"
               aria-selected={scope === v}
-              onClick={() => setView(v)}
+              onClick={() => {
+                setView(v);
+                if (paramScope || paramId) setSearchParams({}, { replace: true });
+              }}
               className={cn(
                 "cursor-pointer rounded-xl border border-[#e9ecef] px-4 py-2 text-sm leading-[normal] whitespace-nowrap",
                 scope === v ? "bg-wz-primary font-semibold text-white" : "bg-transparent text-wz-text-muted hover:bg-wz-neutral-50",
@@ -67,7 +88,20 @@ export default function ResignationPage() {
         </div>
       ) : null}
       {/* Keyed so switching view starts with fresh filters and page. */}
-      <ResignationRequests key={scope} scope={scope} />
+      <ResignationRequests
+        key={scope}
+        scope={scope}
+        hasOwn={access.hasOwn}
+        isHr={access.isHr}
+        initialRecordId={paramId}
+        onClearDeepLink={() => {
+          if (paramId) {
+            const next = new URLSearchParams(searchParams);
+            next.delete("id");
+            setSearchParams(next, { replace: true });
+          }
+        }}
+      />
     </div>
   );
 }
@@ -85,16 +119,35 @@ type Dialog =
   | { kind: "approve" | "reject" | "withdraw"; row: Resignation }
   | null;
 
-function ResignationRequests({ scope }: { scope: ResignationScope }) {
+function ResignationRequests({
+  scope,
+  hasOwn,
+  isHr,
+  initialRecordId,
+  onClearDeepLink,
+}: {
+  scope: ResignationScope;
+  hasOwn: boolean;
+  isHr: boolean;
+  initialRecordId: string | null;
+  onClearDeepLink: () => void;
+}) {
   const [filters, setFilters] = useState<ResignationFilters>({});
   const [page, setPage] = useState(1);
-  const [dialog, setDialog] = useState<Dialog>(null);
+  const [dialogState, setDialogState] = useState<Dialog>(null);
+
+  const dialog: Dialog =
+    dialogState ?? (initialRecordId ? { kind: scope === "hr" && isHr ? "exit" : "view", id: initialRecordId } : null);
+  const setDialog = (next: Dialog) => {
+    setDialogState(next);
+    if (!next && initialRecordId) onClearDeepLink();
+  };
 
   const query = useResignations(scope, filters, page);
   const mine = scope === "mine";
   const hr = scope === "hr";
-  // The Apply button is off while the employee already has an open request.
-  const context = useResignationContext(undefined, mine);
+  // The Apply button is off while the employee already has an open request or has no linked employee record.
+  const context = useResignationContext(undefined, mine && hasOwn);
   const openRequest = context.data?.activeRequest;
 
   const setFilter = (k: keyof ResignationFilters) => (v: string) => {
@@ -111,11 +164,13 @@ function ResignationRequests({ scope }: { scope: ResignationScope }) {
   const empty = query.isLoading
     ? "Loading requests…"
     : query.isError
-      ? "Could not load requests."
+      ? errorText(query.error, "Could not load requests.")
       : filtered
         ? "No requests match these filters."
         : mine
-          ? "You have not submitted a resignation."
+          ? hasOwn
+            ? "You have not submitted a resignation."
+            : "No employee record is linked to this account."
           : hr
             ? "No requests are waiting for HR sign-off."
             : "No resignation requests from your team.";
@@ -187,8 +242,14 @@ function ResignationRequests({ scope }: { scope: ResignationScope }) {
           <Button
             size="toolbar"
             className="shrink-0 gap-2"
-            disabled={mine && (context.isLoading || Boolean(openRequest))}
-            title={mine && openRequest ? "You already have an open resignation request." : undefined}
+            disabled={mine && (!hasOwn || context.isLoading || Boolean(openRequest))}
+            title={
+              mine && !hasOwn
+                ? "Available only for accounts linked to an employee record."
+                : mine && openRequest
+                  ? "You already have an open resignation request."
+                  : undefined
+            }
             onClick={() => setDialog({ kind: "new" })}
           >
             <Plus size={16} aria-hidden />
@@ -249,6 +310,7 @@ function ResignationRequests({ scope }: { scope: ResignationScope }) {
                       <td>{clearanceStage(r)}</td>
                       <td>
                         <Badge status={tone}>{label}</Badge>
+                        {r.correctionNote && r.status === "Pending" ? <Muted>Corrections requested</Muted> : null}
                       </td>
                       <td>
                         <div className="flex items-center justify-center gap-1">

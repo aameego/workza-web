@@ -45,7 +45,7 @@ function useResignationMutation<V, R>(fn: (v: V) => Promise<R>) {
 export const useCreateResignation = () => useResignationMutation(createResignation);
 export const useWithdrawResignation = () => useResignationMutation(withdrawResignation);
 export const useReviewResignation = () =>
-  useResignationMutation((v: { id: string; action: "approve" | "reject"; reason: string }) =>
+  useResignationMutation((v: { id: string; action: "approve" | "reject" | "request-corrections"; reason: string }) =>
     reviewResignation(v.id, v.action, v.reason),
   );
 export const useSaveExitStage = () =>
