@@ -23,7 +23,8 @@ export type LoanInstalment = {
   year: number;
   amount: number;
   interestAmount?: number;
-  status?: "UPCOMING" | "PAID" | "OVERDUE";
+  paidAmount?: number;
+  status?: "UPCOMING" | "PAID" | "PARTIALLY_PAID" | "OVERDUE";
   paidDate?: string | null;
 };
 
@@ -50,12 +51,16 @@ export type LoanRequest = {
   rejectedBy?: Person;
   rejectedAt?: string | null;
   rejectionReason?: string;
+  approvalComment?: string;
   disbursedDate?: string | null;
-  deductionMonth?: { month?: string | number; year?: number } | null;
+  deductionMonth?: { month?: string | number | null; year?: number | null } | null;
   comments?: { comment?: string; commentedBy?: Person; commentedAt?: string }[];
+  modificationLog?: { field?: string; note?: string; changedAt?: string }[];
   paymentHistory?: LoanPayment[];
   monthlyBreakdown?: LoanInstalment[];
+  customRepaymentSchedule?: { date?: string; amount?: number; status?: string; paidDate?: string | null }[];
   createdAt?: string;
+  updatedAt?: string;
 };
 
 export type LoanStatistics = Partial<
@@ -81,8 +86,13 @@ export type LoanStatistics = Partial<
 export type LoanConfig = {
   maxAdvanceAmount?: number;
   maxLoanAmount?: number;
+  maxTenureMonths?: number;
+  maxLoanTenureMonths?: number;
+  maxAdvancePercentOfCTC?: number;
   loanInterestRate?: number;
   isLoanInterestEnabled?: boolean;
+  isAdvanceAllowed?: boolean;
+  isLoanAllowed?: boolean;
 };
 
 /** mine: own requests; team: everything the caller may manage (manager → reportees, HR/Admin → org). */

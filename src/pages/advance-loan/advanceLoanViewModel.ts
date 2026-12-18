@@ -32,7 +32,9 @@ export const STATUS_BADGE: Record<LoanStatus, BadgeStatus> = {
 
 export const INSTALMENT_BADGE: Record<string, [BadgeStatus, string]> = {
   UPCOMING: ["neutral", "Upcoming"],
+  PENDING: ["warning", "Pending"],
   PAID: ["success", "Paid"],
+  PARTIALLY_PAID: ["blue", "Partly Paid"],
   OVERDUE: ["error", "Overdue"],
 };
 
@@ -93,7 +95,8 @@ export const repaymentLabel = (r: LoanRequest) => {
   return r.repaymentOption === "CUSTOM" ? "Custom" : "-";
 };
 
-export const deductionMonthLabel = (dm: LoanRequest["deductionMonth"]) => {
+export const deductionMonthLabel = (dm: LoanRequest["deductionMonth"], status?: LoanStatus) => {
+  if (status === "FULLY_PAID" || status === "REJECTED" || status === "CANCELLED") return "-";
   if (!dm || dm.month == null || dm.year == null) return "-";
   const n = Number(dm.month);
   return `${n >= 1 && n <= 12 ? MONTHS[n - 1] : dm.month} ${dm.year}`;
@@ -111,11 +114,24 @@ export const decidedBy = (r: LoanRequest) => {
   return { name: "-", at: "-" };
 };
 
-/** Rejection reason, else the approver's comment (stored as the latest comment). */
+/** Rejection reason, else the approver's approval comment (never skip/defer comments). */
 export const approverReason = (r: LoanRequest) => {
   if (r.status === "REJECTED") return r.rejectionReason?.trim() || "-";
   if (!r.approvedAt) return "-";
-  return r.comments?.at(-1)?.comment?.trim() || "-";
+  if (r.approvalComment?.trim()) return r.approvalComment.trim();
+  const modNotes = new Set((r.modificationLog || []).map((m) => m.note?.trim()).filter(Boolean));
+  const approvedTime = validDate(r.approvedAt)?.getTime() ?? null;
+  const approvalOnly = (r.comments || []).filter((c) => {
+    const text = c.comment?.trim();
+    if (!text) return false;
+    if (modNotes.has(text) || text.startsWith("Repayment plan updated by ")) return false;
+    if (approvedTime !== null && c.commentedAt) {
+      const cTime = validDate(c.commentedAt)?.getTime();
+      if (cTime != null && Math.abs(cTime - approvedTime) > 60_000) return false;
+    }
+    return true;
+  });
+  return approvalOnly[0]?.comment?.trim() || "-";
 };
 
 export type MetricCard = { label: string; value: string | number };
@@ -159,10 +175,12 @@ export const teamMetrics = (s: LoanStatistics): MetricCard[][] => [
   ],
 ];
 
-/** First unpaid instalment's total due — prefills Record Payment for monthly loans. */
+/** First unpaid instalment's remaining due — prefills Record Payment for monthly loans. */
 export const nextDue = (rows: LoanInstalment[] = []) => {
-  const emi = rows.find((b) => b.status === "UPCOMING" || b.status === "OVERDUE");
-  return emi ? Math.round(((emi.amount || 0) + (emi.interestAmount || 0)) * 100) / 100 : null;
+  const emi = rows.find((b) => b.status === "UPCOMING" || b.status === "OVERDUE" || b.status === "PARTIALLY_PAID");
+  if (!emi) return null;
+  const due = (emi.amount || 0) + (emi.interestAmount || 0) - (emi.paidAmount || 0);
+  return Math.max(0, Math.round(due * 100) / 100);
 };
 
 export type LoanForm = {
@@ -191,27 +209,70 @@ export const EMPTY_FORM: LoanForm = {
 export const totalPayable = (f: LoanForm, cfg: LoanConfig | null | undefined) => {
   const amount = Number(f.amount) || 0;
   const rate = f.requestType === "LOAN" && cfg?.isLoanInterestEnabled !== false ? Number(cfg?.loanInterestRate) || 0 : 0;
-  return amount + Math.round(amount * rate) / 100;
+  return Math.round((amount + (amount * rate) / 100) * 100) / 100;
 };
+
+export const todayIst = () => new Date().toLocaleDateString("en-CA", { timeZone: IST });
+
+const isTwoDecimalMoney = (raw: string) => /^\d+(\.\d{1,2})?$/.test(raw.trim());
 
 /** Same rules as the old request form and the backend. */
 export const validateLoanForm = (f: LoanForm, cfg?: LoanConfig | null) => {
   const e: Partial<Record<keyof LoanForm, string>> = {};
-  const amount = Number(f.amount);
+  const amountRaw = f.amount.trim();
+  const amount = Number(amountRaw);
   const max = f.requestType === "LOAN" ? cfg?.maxLoanAmount : cfg?.maxAdvanceAmount;
-  if (!(amount > 0)) e.amount = "Amount must be greater than 0";
-  else if (max && amount > max) e.amount = `${TYPE_LABEL[f.requestType]} cannot exceed ${money(max)}`;
+  if (!amountRaw || !isTwoDecimalMoney(amountRaw) || !(amount > 0)) {
+    e.amount = !amountRaw || !(amount > 0) ? "Amount must be greater than 0" : "Enter a valid amount (up to 2 decimal places)";
+  } else if (max && amount > max) {
+    e.amount = `${TYPE_LABEL[f.requestType]} cannot exceed ${money(max)}`;
+  }
   if (!f.reason.trim()) e.reason = "Reason is required";
   if (f.repaymentOption === "ONE_TIME") {
-    if (!(Number(f.tenure) >= 1) || !Number.isInteger(Number(f.tenure))) e.tenure = "Enter tenure in whole months (1 or more)";
+    const tenure = Number(f.tenure);
+    const maxTenure = cfg?.maxTenureMonths && cfg.maxTenureMonths > 0 ? cfg.maxTenureMonths : 6;
+    if (!(tenure >= 1) || !Number.isInteger(tenure)) e.tenure = "Enter tenure in whole months (1 or more)";
+    else if (tenure > maxTenure) e.tenure = `Tenure cannot exceed ${maxTenure} months`;
   } else {
-    const monthly = Number(f.repaymentAmount);
+    const monthlyRaw = f.repaymentAmount.trim();
+    const monthly = Number(monthlyRaw);
     const payable = totalPayable(f, cfg);
-    if (!(monthly > 0)) e.repaymentAmount = "Monthly amount must be greater than 0";
-    else if (amount > 0 && monthly > payable) e.repaymentAmount = `Cannot exceed total payable of ${money(payable)}`;
+    if (!monthlyRaw || !isTwoDecimalMoney(monthlyRaw) || !(monthly > 0)) {
+      e.repaymentAmount = !monthlyRaw || !(monthly > 0) ? "Monthly amount must be greater than 0" : "Enter a valid amount (up to 2 decimal places)";
+    } else if (amount > 0 && monthly > payable) {
+      e.repaymentAmount = `Cannot exceed total payable of ${money(payable)}`;
+    } else if (f.requestType === "LOAN" && amount > 0) {
+      const maxLoanTenure = cfg?.maxLoanTenureMonths && cfg.maxLoanTenureMonths > 0 ? cfg.maxLoanTenureMonths : 12;
+      const derivedMonths = Math.max(1, Math.ceil(payable / monthly));
+      if (derivedMonths > maxLoanTenure) {
+        e.repaymentAmount = `Loan tenure (${derivedMonths} months) cannot exceed ${maxLoanTenure} months. Increase the monthly amount.`;
+      }
+    }
   }
   if (!f.priority) e.priority = "Select a priority";
   return e;
+};
+
+export const validatePaymentForm = ({
+  amount,
+  paymentDate,
+  remaining,
+  today = todayIst(),
+}: {
+  amount: string;
+  paymentDate: string;
+  remaining: number;
+  today?: string;
+}) => {
+  const trimmed = amount.trim();
+  if (!trimmed) return "Enter a payment amount greater than 0.";
+  if (!isTwoDecimalMoney(trimmed)) return "Enter a valid payment amount (up to 2 decimal places).";
+  const numeric = Number(trimmed);
+  if (!(numeric > 0)) return "Enter a payment amount greater than 0.";
+  if (numeric > remaining + 0.01) return `Amount cannot exceed the remaining ${money(remaining)}.`;
+  if (!paymentDate) return "Select the payment date.";
+  if (paymentDate > today) return "Payment date cannot be in the future.";
+  return "";
 };
 
 export const buildLoanBody = (f: LoanForm, cfg?: LoanConfig | null): CreateLoanBody => {

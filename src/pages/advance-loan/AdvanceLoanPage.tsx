@@ -296,7 +296,7 @@ function LoanRequests({ scope, access }: { scope: LoanScope; access: ReturnType<
         ) : null}
       </DropdownMenu>
 
-      {dialog?.kind === "new" ? <LoanRequestModal onClose={() => setDialog(null)} /> : null}
+      {dialog?.kind === "new" ? <LoanRequestModal onClose={() => setDialog(null)} onCreated={() => setPage(1)} /> : null}
       {dialog?.kind === "view" ? <LoanDetailsModal id={dialog.id} onClose={() => setDialog(null)} /> : null}
       {dialog?.kind === "approve" || dialog?.kind === "reject" ? (
         <LoanDecisionDialog row={dialog.row} decision={dialog.kind} onClose={() => setDialog(null)} />
