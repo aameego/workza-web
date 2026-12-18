@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { ChevronDown } from "lucide-react";
 import { cn } from "../cn";
 
@@ -31,6 +31,8 @@ export function SearchableSelect({
 }: SearchableSelectProps) {
   const [open, setOpen] = useState(false);
   const [term, setTerm] = useState("");
+  // Fixed position so a modal body's overflow never clips the list.
+  const [pos, setPos] = useState<CSSProperties>({});
   const rootRef = useRef<HTMLDivElement>(null);
   const selected = options.find((o) => o.value === value);
   const q = term.trim().toLowerCase();
@@ -41,9 +43,31 @@ export function SearchableSelect({
     const onDoc = (e: MouseEvent) => {
       if (rootRef.current && !rootRef.current.contains(e.target as Node)) setOpen(false);
     };
+    const close = (e: Event) => {
+      if (!rootRef.current?.contains(e.target as Node)) setOpen(false);
+    };
     document.addEventListener("mousedown", onDoc);
-    return () => document.removeEventListener("mousedown", onDoc);
+    window.addEventListener("scroll", close, true);
+    window.addEventListener("resize", close);
+    return () => {
+      document.removeEventListener("mousedown", onDoc);
+      window.removeEventListener("scroll", close, true);
+      window.removeEventListener("resize", close);
+    };
   }, [open]);
+
+  const toggle = () => {
+    if (!open && rootRef.current) {
+      const r = rootRef.current.getBoundingClientRect();
+      const below = window.innerHeight - r.bottom;
+      setPos(
+        below < 290 && r.top > below
+          ? { left: r.left, width: r.width, bottom: window.innerHeight - r.top + 4 }
+          : { left: r.left, width: r.width, top: r.bottom + 4 },
+      );
+    }
+    setOpen((o) => !o);
+  };
 
   const pick = (v: string) => {
     onChange(v);
@@ -60,7 +84,7 @@ export function SearchableSelect({
         aria-haspopup="listbox"
         aria-expanded={open}
         aria-invalid={invalid || undefined}
-        onClick={() => setOpen((o) => !o)}
+        onClick={toggle}
         className={cn(
           "flex min-h-[42px] w-full cursor-pointer items-center justify-between gap-2 rounded-wz-md border bg-white px-3 text-left text-sm leading-5 disabled:cursor-not-allowed disabled:bg-wz-neutral-100",
           invalid ? "border-wz-error" : "border-wz-border hover:border-wz-neutral-400",
@@ -72,7 +96,7 @@ export function SearchableSelect({
         <ChevronDown size={14} className="shrink-0 text-wz-text-muted" aria-hidden />
       </button>
       {open ? (
-        <div className="absolute z-40 mt-1 w-full overflow-hidden rounded-wz-md border border-wz-border bg-white shadow-lg">
+        <div style={pos} className="fixed z-90 overflow-hidden rounded-wz-md border border-wz-border bg-white shadow-lg">
           <input
             type="search"
             autoFocus

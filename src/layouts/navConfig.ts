@@ -88,6 +88,7 @@ export const PAGE_TITLES: Record<string, string> = {
   "/dashboard": "Dashboard",
   "/departments": "Organization",
   "/assets": "Assets",
+  "/support": "Support",
   "/employees": "Employees",
   "/employees/new": "Add New Employee",
   "/employees/interns/new": "Add Intern",
@@ -223,6 +224,9 @@ export const crumbsForPath = (pathname: string, search = ""): PageCrumb[] => {
   }
   if (path === "/regularization/settings") {
     return [{ label: "Records", path: "/regularization" }, { label: "Settings" }];
+  }
+  if (/^\/support\/[^/]+$/.test(path)) {
+    return [{ label: "Tickets", path: "/support" }, { label: "Tickets Details" }];
   }
   return [];
 };

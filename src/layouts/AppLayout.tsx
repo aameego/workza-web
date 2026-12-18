@@ -36,6 +36,7 @@ import { clearAuthData, updateStoredUser } from "../lib/authStorage";
 import { toVendorSlug } from "../lib/vendorPath";
 import workzaLogo from "../assets/landing/workza-logo.png";
 import { Avatar, cn, IconButton, SuccessToastHost } from "../design-system";
+import HelpDeskButton from "../pages/support/HelpDeskButton";
 
 const sidebarToggleClass =
   "inline-flex size-[25px] shrink-0 cursor-pointer items-center justify-center rounded-wz-sm border-0 bg-transparent p-0 text-white hover:bg-white/10";
@@ -485,6 +486,7 @@ export default function AppLayout() {
             <Outlet />
           )}
         </main>
+        {sessionReady ? <HelpDeskButton /> : null}
         <SuccessToastHost />
       </div>
     </div>
