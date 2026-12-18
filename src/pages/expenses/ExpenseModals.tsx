@@ -240,7 +240,7 @@ export function SubmitExpenseModal({
                 </button>
               </span>
             ) : null}
-            <span className="p-[5px] text-xs leading-[18px] text-wz-text-muted">Supported formates: JPG, PNG or PDF · Max 10 MB</span>
+            <span className="p-[5px] text-xs leading-[18px] text-wz-text-muted">Supported formats: JPG, PNG or PDF · Max 10 MB</span>
           </label>
         </Field>
 
@@ -434,7 +434,7 @@ export function BulkUploadExpensesModal({ onClose }: { onClose: () => void }) {
       <FileUploadZone
         title="Upload File"
         accept={[...SHEET_TYPES, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "application/vnd.ms-excel", "text/csv"].join(",")}
-        hint="Supported formates: XLSX, XLS or CSV · Max 5 MB"
+        hint="Supported formats: XLSX, XLS or CSV · Max 5 MB"
         upload={upload}
         onFile={(f) => void onFile(f)}
         onClear={() => {

@@ -44,14 +44,13 @@ import {
   months,
   nextDue,
   shortDate,
+  todayIst,
   validateLoanForm,
+  validatePaymentForm,
   type LoanForm,
 } from "./advanceLoanViewModel";
 
 const errorText = (err: unknown, fallback: string) => (err instanceof ApiError ? err.message : fallback);
-
-/** Today as YYYY-MM-DD in IST, for date input defaults and max. */
-const todayIst = () => new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
 
 const ApiErrorBanner = ({ message }: { message: string }) =>
   message ? (
@@ -61,7 +60,7 @@ const ApiErrorBanner = ({ message }: { message: string }) =>
   ) : null;
 
 /** Figma "Request Advance/Loan" (466:120590 / 466:120658 / 466:120929). */
-export function LoanRequestModal({ onClose }: { onClose: () => void }) {
+export function LoanRequestModal({ onClose, onCreated }: { onClose: () => void; onCreated?: () => void }) {
   const [form, setForm] = useState<LoanForm>(EMPTY_FORM);
   const [errors, setErrors] = useState<Partial<Record<keyof LoanForm, string>>>({});
   const [apiError, setApiError] = useState("");
@@ -85,6 +84,7 @@ export function LoanRequestModal({ onClose }: { onClose: () => void }) {
     try {
       await create.mutateAsync(buildLoanBody(form, config));
       showSuccessToast(`${TYPE_LABEL[form.requestType]} request submitted`);
+      onCreated?.();
       onClose();
     } catch (err) {
       setApiError(errorText(err, "Could not submit the request."));
@@ -128,7 +128,8 @@ export function LoanRequestModal({ onClose }: { onClose: () => void }) {
             <Input
               id="loan-amount"
               type="number"
-              min={1}
+              min={0.01}
+              step="0.01"
               inputMode="decimal"
               placeholder="Enter amount here"
               value={form.amount}
@@ -184,7 +185,8 @@ export function LoanRequestModal({ onClose }: { onClose: () => void }) {
                 <Input
                   id="loan-monthly"
                   type="number"
-                  min={1}
+                  min={0.01}
+                  step="0.01"
                   inputMode="decimal"
                   placeholder="How much you can pay each month"
                   value={form.repaymentAmount}
@@ -355,7 +357,7 @@ export function LoanDetailsModal({ id, onClose }: { id: string; onClose: () => v
             <Info label="Type" value={TYPE_LABEL[r.requestType]} />
             <Info label="Repayment Option" value={`${months(r)} months`} />
             <Info label="Interest Rate" value={r.requestType === "LOAN" && r.interestRate ? `${r.interestRate}%` : "-"} />
-            <Info label="Next Deduction Month" value={deductionMonthLabel(r.deductionMonth)} />
+            <Info label="Next Deduction Month" value={deductionMonthLabel(r.deductionMonth, r.status)} />
             <Info label="Priority" value={r.priority ? PRIORITY_LABEL[r.priority] : "-"} />
             <Info label="Requested Date" value={shortDate(r.createdAt, true)} />
             <Info
@@ -374,7 +376,19 @@ export function LoanDetailsModal({ id, onClose }: { id: string; onClose: () => v
           <SectionTitle>Payment History</SectionTitle>
           <MiniTable
             headers={[["Date"], ["Amount"], ["Method", "w-[100px]"], ["Reference"], ["Remarks", "w-[100px]"], ["Approved By/ At", "w-[110px]"]]}
-            rows={r.paymentHistory || []}
+            rows={
+              r.paymentHistory?.length
+                ? r.paymentHistory
+                : (r.totalPaid ?? 0) > 0
+                  ? [
+                      {
+                        paymentDate: r.updatedAt || r.approvedAt || r.createdAt,
+                        amount: r.totalPaid,
+                        remarks: "Recorded prior to detailed payment log",
+                      },
+                    ]
+                  : []
+            }
             empty="No payments recorded yet."
             render={(p) => [
               shortDate(p.paymentDate),
@@ -394,11 +408,40 @@ export function LoanDetailsModal({ id, onClose }: { id: string; onClose: () => v
               rows={r.monthlyBreakdown}
               empty=""
               render={(b) => {
-                const [tone, label] = INSTALMENT_BADGE[b.status || "UPCOMING"] || INSTALMENT_BADGE.UPCOMING!;
+                const totalRow = Math.round(((b.amount || 0) + (b.interestAmount || 0)) * 100) / 100;
+                const partial = b.status === "PARTIALLY_PAID" || ((b.paidAmount || 0) > 0 && b.status !== "PAID");
+                const [tone, label] = partial
+                  ? INSTALMENT_BADGE.PARTIALLY_PAID!
+                  : INSTALMENT_BADGE[b.status || "UPCOMING"] || INSTALMENT_BADGE.UPCOMING!;
+                const monthLabel = [b.month, b.year].filter(Boolean).join(" ") || "-";
                 return [
-                  <Sub key="m" main={`${b.month} ${b.year}`} sub={b.paidDate ? shortDate(b.paidDate, true) : "-"} />,
+                  <Sub key="m" main={monthLabel} sub={b.paidDate ? shortDate(b.paidDate, true) : "-"} />,
                   money(b.amount),
                   money(b.interestAmount),
+                  <div key="s" className="flex flex-col items-start gap-0.5">
+                    <Badge status={tone}>{label}</Badge>
+                    {partial && (b.paidAmount || 0) > 0 ? (
+                      <span className="text-[10px] text-wz-text-muted">
+                        {money(b.paidAmount)} of {money(totalRow)}
+                      </span>
+                    ) : null}
+                  </div>,
+                ];
+              }}
+            />
+          </section>
+        ) : r.customRepaymentSchedule?.length ? (
+          <section className="flex flex-col gap-6">
+            <SectionTitle>Repayment Schedule</SectionTitle>
+            <MiniTable
+              headers={[["Due Date & Paid Date"], ["Amount"], ["Status"]]}
+              rows={r.customRepaymentSchedule}
+              empty=""
+              render={(c) => {
+                const [tone, label] = INSTALMENT_BADGE[c.status || "UPCOMING"] || INSTALMENT_BADGE.UPCOMING!;
+                return [
+                  <Sub key="d" main={shortDate(c.date, true)} sub={c.paidDate ? shortDate(c.paidDate, true) : "-"} />,
+                  money(c.amount),
                   <Badge key="s" status={tone}>
                     {label}
                   </Badge>,
@@ -472,10 +515,13 @@ export function RecordPaymentModal({ row, onClose }: { row: LoanRequest; onClose
   };
 
   const submit = async () => {
-    const amount = Number(form.amount);
-    if (!(amount > 0)) return setError("Enter a payment amount greater than 0.");
-    if (amount > remaining + 0.01) return setError(`Amount cannot exceed the remaining ${money(remaining)}.`);
-    if (!form.paymentDate) return setError("Select the payment date.");
+    const validationError = validatePaymentForm({
+      amount: form.amount,
+      paymentDate: form.paymentDate,
+      remaining,
+    });
+    if (validationError) return setError(validationError);
+    const amount = Math.round(Number(form.amount) * 100) / 100;
     try {
       await record.mutateAsync({ id: row._id, ...form, amount, referenceNumber: form.referenceNumber.trim(), remarks: form.remarks.trim() });
       showSuccessToast("Payment recorded");
@@ -508,10 +554,12 @@ export function RecordPaymentModal({ row, onClose }: { row: LoanRequest; onClose
             <Input
               id="pay-amount"
               type="number"
-              min={1}
+              min={0.01}
+              step="0.01"
               inputMode="decimal"
               placeholder="Enter amount here"
               value={form.amount}
+              invalid={Boolean(error)}
               onChange={(e) => set("amount")(e.target.value)}
             />
           </Field>
